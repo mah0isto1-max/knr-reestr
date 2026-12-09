@@ -1,0 +1,315 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --bg-base: #070708;
+  --bg-surface: #101012;
+  --bg-elevated: #161619;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text-primary: #fafafa;
+  --text-secondary: #8a8a93;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-size: 17px;
+  min-height: 100%;
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: transparent;
+  color: var(--text-primary);
+  min-height: 100%;
+  margin: 0;
+}
+
+/* Soft silver spotlight + subtle monochrome animated backdrop */
+.mono-ambient-bg {
+  background-color: transparent;
+}
+
+.mono-dot-grid {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 35%, #000 20%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 35%, #000 20%, transparent 100%);
+}
+
+.mono-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  will-change: transform, opacity;
+}
+
+.mono-orb-1 {
+  top: -16%;
+  left: 12%;
+  width: 52vw;
+  height: 52vw;
+  max-width: 760px;
+  max-height: 760px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.12) 0%, transparent 70%);
+  animation: monoFloatA 22s ease-in-out infinite alternate;
+}
+
+.mono-orb-2 {
+  top: 24%;
+  right: -10%;
+  width: 46vw;
+  height: 46vw;
+  max-width: 660px;
+  max-height: 660px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.085) 0%, transparent 70%);
+  animation: monoFloatB 28s ease-in-out infinite alternate;
+}
+
+.mono-orb-3 {
+  bottom: -20%;
+  left: 22%;
+  width: 48vw;
+  height: 48vw;
+  max-width: 700px;
+  max-height: 700px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.07) 0%, transparent 70%);
+  animation: monoFloatC 34s ease-in-out infinite alternate;
+}
+
+.mono-light-sweep {
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(
+    115deg,
+    transparent 45%,
+    rgba(255, 255, 255, 0.045) 50%,
+    transparent 55%
+  );
+  animation: monoSweep 18s linear infinite;
+  will-change: transform;
+}
+
+@keyframes monoFloatA {
+  0% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(8%, 6%, 0) scale(1.1);
+    opacity: 1;
+  }
+}
+
+@keyframes monoFloatB {
+  0% {
+    transform: translate3d(4%, -4%, 0) scale(1.05);
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(-8%, 8%, 0) scale(0.95);
+    opacity: 0.95;
+  }
+}
+
+@keyframes monoFloatC {
+  0% {
+    transform: translate3d(-6%, 4%, 0) scale(0.96);
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate3d(6%, -6%, 0) scale(1.08);
+    opacity: 0.9;
+  }
+}
+
+@keyframes monoSweep {
+  0% {
+    transform: translate3d(-35%, -10%, 0);
+  }
+  100% {
+    transform: translate3d(35%, 10%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mono-orb,
+  .mono-light-sweep {
+    animation: none;
+  }
+}
+
+/* Subtle diagonal monochrome hatching (Meridial chart style) */
+.mono-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.14),
+    rgba(255, 255, 255, 0.14) 2px,
+    rgba(255, 255, 255, 0.03) 2px,
+    rgba(255, 255, 255, 0.03) 6px
+  );
+}
+
+.mono-hatch-subtle {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.05),
+    rgba(255, 255, 255, 0.05) 1px,
+    transparent 1px,
+    transparent 7px
+  );
+}
+
+@layer components {
+  .panel {
+    background: linear-gradient(180deg, rgba(20, 20, 24, 0.72) 0%, rgba(12, 12, 14, 0.82) 100%);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 1rem;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
+  .panel-elevated {
+    background: linear-gradient(180deg, rgba(28, 28, 32, 0.96) 0%, rgba(16, 16, 19, 0.98) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 1rem;
+    box-shadow:
+      0 24px 64px rgba(0, 0, 0, 0.7),
+      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  .tactical-input {
+    background-color: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #fafafa;
+    border-radius: 0.625rem;
+    padding: 0.65rem 0.95rem;
+    font-size: 0.9375rem;
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+
+  .tactical-input:focus {
+    outline: none;
+    border-color: rgba(255, 255, 255, 0.45);
+    background-color: rgba(255, 255, 255, 0.06);
+  }
+
+  .tactical-input::placeholder {
+    color: #63636e;
+  }
+
+  .tactical-input option {
+    background-color: #111114;
+    color: #fafafa;
+  }
+
+  .btn-primary {
+    background-color: #ffffff;
+    color: #070708;
+    border-radius: 0.625rem;
+    font-weight: 500;
+    font-size: 0.875rem;
+    transition: background-color 150ms ease, transform 120ms ease;
+  }
+
+  .btn-primary:hover {
+    background-color: #e4e4e7;
+  }
+
+  .btn-secondary {
+    background-color: rgba(255, 255, 255, 0.055);
+    color: #f4f4f5;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 0.625rem;
+    font-weight: 500;
+    font-size: 0.875rem;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .btn-secondary:hover {
+    background-color: rgba(255, 255, 255, 0.11);
+    border-color: rgba(255, 255, 255, 0.26);
+  }
+
+  .mono-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.28rem 0.7rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    letter-spacing: 0.03em;
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    color: #e4e4e7;
+    white-space: nowrap;
+  }
+}
+
+/* Monochrome Leaflet overrides */
+.leaflet-container {
+  background: #060607 !important;
+  font-family: var(--font-sans) !important;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: #121215 !important;
+  color: #fafafa !important;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0.75rem !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75) !important;
+}
+
+.leaflet-popup-close-button {
+  color: #8a8a93 !important;
+}
+
+.leaflet-control-zoom {
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 0.625rem !important;
+  overflow: hidden;
+}
+
+.leaflet-control-zoom a {
+  background-color: #111114 !important;
+  color: #fafafa !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background-color: #1e1e24 !important;
+}
+
+/* Minimal monochrome scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #070708;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #27272a;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
+}

@@ -1,0 +1,150 @@
+export interface RankPermissions {
+  map_place_own: boolean;
+  map_moderate_all: boolean;
+  map_see_classified: boolean;
+  map_manage_layers: boolean;
+  transport_manage: boolean;
+  personnel_promote: boolean;
+  personnel_awards: boolean;
+  manage_formations: boolean;
+  manage_ranks: boolean;
+  manage_accounts: boolean;
+}
+
+export type PermissionKey = keyof RankPermissions;
+
+export interface Rank {
+  id: string;
+  name: string;
+  rank_order: number;
+  badge_color: string;
+  description: string;
+  permissions: RankPermissions;
+  created_at: string;
+}
+
+export interface Formation {
+  id: string;
+  name: string;
+  max_members: number;
+  description: string;
+  parent_formation_id: string | null;
+  created_at: string;
+}
+
+export type PersonnelStatus = 'active' | 'reserve' | 'leave' | 'suspended';
+
+export interface Profile {
+  id: string;
+  username: string;
+  minecraft_nick: string;
+  callsign: string;
+  rank_id: string | null;
+  formation_id: string | null;
+  commander_id: string | null;
+  deputy_id: string | null;
+  status: PersonnelStatus;
+  is_superadmin: boolean;
+  notes: string;
+  joined_at: string;
+  updated_at: string;
+  rank?: Rank | null;
+  formation?: Formation | null;
+}
+
+export interface RankHistoryEntry {
+  id: string;
+  profile_id: string;
+  old_rank_id: string | null;
+  new_rank_id: string | null;
+  changed_by: string | null;
+  reason: string;
+  created_at: string;
+  old_rank?: Rank | null;
+  new_rank?: Rank | null;
+  changer?: Pick<Profile, 'id' | 'minecraft_nick' | 'callsign'> | null;
+}
+
+export interface AwardReprimand {
+  id: string;
+  profile_id: string;
+  kind: 'award' | 'reprimand';
+  title: string;
+  description: string;
+  issued_by: string | null;
+  is_active: boolean;
+  created_at: string;
+  issuer?: Pick<Profile, 'id' | 'minecraft_nick' | 'callsign'> | null;
+}
+
+export type MapDimension = 'overworld';
+
+export interface MapLayer {
+  id: string;
+  dimension: MapDimension;
+  display_name: string;
+  image_url: string;
+  min_x: number;
+  max_x: number;
+  min_z: number;
+  max_z: number;
+  updated_at: string;
+}
+
+export type MarkerCategory =
+  | 'hq'
+  | 'base'
+  | 'bz'
+  | 'enemy'
+  | 'aa'
+  | 'recon'
+  | 'airfield'
+  | 'resource'
+  | 'other';
+
+export interface MapMarker {
+  id: string;
+  layer_id: string;
+  title: string;
+  category: MarkerCategory;
+  coord_x: number;
+  coord_y: number;
+  coord_z: number;
+  description: string;
+  min_rank_order: number;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  creator?: Pick<Profile, 'id' | 'minecraft_nick' | 'callsign'> | null;
+}
+
+export type VehicleType = 'ground' | 'air' | 'sea' | 'rail';
+export type VehicleStatus =
+  | 'operational'
+  | 'trials'
+  | 'suspended_defect'
+  | 'repair'
+  | 'reserve'
+  | 'destroyed';
+
+export interface Vehicle {
+  id: string;
+  hull_number: string;
+  name: string;
+  type: VehicleType;
+  role_bz: string;
+  status: VehicleStatus;
+  trial_notes: string;
+  engineer_id: string | null;
+  assigned_profile_id: string | null;
+  crew_formation_id: string | null;
+  home_marker_id: string | null;
+  image_url: string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+  engineer?: Pick<Profile, 'id' | 'minecraft_nick' | 'callsign'> | null;
+  assigned_profile?: Pick<Profile, 'id' | 'minecraft_nick' | 'callsign'> | null;
+  crew_formation?: Formation | null;
+  home_marker?: Pick<MapMarker, 'id' | 'title' | 'coord_x' | 'coord_y' | 'coord_z' | 'layer_id'> | null;
+}

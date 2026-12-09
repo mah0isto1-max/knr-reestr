@@ -1,0 +1,837 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  UserPlus,
+  Shield,
+  Users,
+  Map,
+  Trash2,
+  KeyRound,
+  Save,
+  Plus,
+  Upload,
+} from 'lucide-react';
+import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { useAuth } from '@/components/AuthProvider';
+import {
+  DEFAULT_PERMISSIONS,
+  PERMISSION_LABELS,
+  hasPermission,
+} from '@/lib/permissions';
+import { PlayerPicker } from '@/components/PlayerPicker';
+import { CustomSelect } from '@/components/CustomSelect';
+import type {
+  Formation,
+  MapLayer,
+  PermissionKey,
+  Profile,
+  Rank,
+  RankPermissions,
+} from '@/types/database';
+
+interface AdminPanelProps {
+  initialProfiles: Profile[];
+  initialRanks: Rank[];
+  initialFormations: Formation[];
+  initialLayers: MapLayer[];
+}
+
+type AdminTab = 'accounts' | 'ranks' | 'formations' | 'layers';
+
+export function AdminPanel({
+  initialProfiles,
+  initialRanks,
+  initialFormations,
+  initialLayers,
+}: AdminPanelProps) {
+  const router = useRouter();
+  const { profile: actor } = useAuth();
+
+  const canAccounts = hasPermission(actor, 'manage_accounts');
+  const canRanks = hasPermission(actor, 'manage_ranks');
+  const canFormations = hasPermission(actor, 'manage_formations');
+  const canLayers = hasPermission(actor, 'map_manage_layers');
+
+  const availableTabs: { id: AdminTab; label: string; icon: typeof Shield; allowed: boolean }[] = [
+    { id: 'accounts', label: 'Аккаунты', icon: UserPlus, allowed: canAccounts },
+    { id: 'ranks', label: 'Звания и права', icon: Shield, allowed: canRanks },
+    { id: 'formations', label: 'Формирования', icon: Users, allowed: canFormations },
+    { id: 'layers', label: 'Карта сервера', icon: Map, allowed: canLayers },
+  ];
+
+  const firstAllowed = availableTabs.find((t) => t.allowed)?.id ?? 'accounts';
+  const [tab, setTab] = useState<AdminTab>(firstAllowed);
+
+  const [profiles, setProfiles] = useState<Profile[]>(initialProfiles);
+  const [ranks, setRanks] = useState<Rank[]>(initialRanks);
+  const [formations, setFormations] = useState<Formation[]>(initialFormations);
+  const [layers, setLayers] = useState<MapLayer[]>(initialLayers);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [accUsername, setAccUsername] = useState('');
+  const [accPassword, setAccPassword] = useState('');
+  const [accMcNick, setAccMcNick] = useState('');
+  const [accCallsign, setAccCallsign] = useState('');
+  const [accRankId, setAccRankId] = useState(initialRanks[initialRanks.length - 1]?.id ?? '');
+  const [accFormationId, setAccFormationId] = useState('');
+  const [accCommanderId, setAccCommanderId] = useState('');
+  const [creatingAcc, setCreatingAcc] = useState(false);
+
+  const [newRankName, setNewRankName] = useState('');
+  const [newRankOrder, setNewRankOrder] = useState('20');
+  const [newRankDesc, setNewRankDesc] = useState('');
+
+  const [newFormName, setNewFormName] = useState('');
+  const [newFormMaxMembers, setNewFormMaxMembers] = useState('3');
+  const [newFormDesc, setNewFormDesc] = useState('');
+  const [uploadingLayerId, setUploadingLayerId] = useState<string | null>(null);
+
+  function showNotice(text: string) {
+    setNotice(text);
+    setTimeout(() => setNotice(null), 4000);
+  }
+
+  async function handleCreateAccount(e: React.FormEvent) {
+    e.preventDefault();
+    if (!isSupabaseConfigured()) {
+      showNotice('Демо-режим: подключите Supabase для создания реальных аккаунтов.');
+      return;
+    }
+    setCreatingAcc(true);
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: accUsername,
+          password: accPassword,
+          minecraft_nick: accMcNick,
+          callsign: accCallsign,
+          rank_id: accRankId || null,
+          formation_id: accFormationId || null,
+          commander_id: accCommanderId || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showNotice(data.error || 'Ошибка создания аккаунта');
+        return;
+      }
+      setProfiles((prev) => [data.profile as Profile, ...prev]);
+      showNotice(`Аккаунт создан: ${accUsername.trim().toLowerCase()}`);
+      setAccUsername('');
+      setAccPassword('');
+      setAccMcNick('');
+      setAccCallsign('');
+      router.refresh();
+    } finally {
+      setCreatingAcc(false);
+    }
+  }
+
+  async function handleResetPassword(p: Profile) {
+    if (!isSupabaseConfigured()) {
+      showNotice('Демо-режим: сброс пароля доступен после подключения Supabase.');
+      return;
+    }
+    const newPass = prompt(`Новый пароль (от 6 символов) для @${p.username}:`);
+    if (!newPass || newPass.length < 6) return;
+    const res = await fetch('/api/admin/users', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: p.id, new_password: newPass }),
+    });
+    if (res.ok) showNotice(`Пароль для @${p.username} обновлён.`);
+  }
+
+  async function handleDeleteAccount(p: Profile) {
+    if (!confirm(`Удалить аккаунт @${p.username}?`)) return;
+    if (!isSupabaseConfigured()) {
+      setProfiles((prev) => prev.filter((item) => item.id !== p.id));
+      return;
+    }
+    const res = await fetch(`/api/admin/users?id=${encodeURIComponent(p.id)}`, {
+      method: 'DELETE',
+    });
+    if (res.ok) {
+      setProfiles((prev) => prev.filter((item) => item.id !== p.id));
+      showNotice(`Аккаунт @${p.username} удалён.`);
+    }
+  }
+
+  function updateLocalRank(id: string, patch: Partial<Rank>) {
+    setRanks((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  }
+
+  function toggleRankPermission(rank: Rank, key: PermissionKey) {
+    const updated: RankPermissions = {
+      ...DEFAULT_PERMISSIONS,
+      ...rank.permissions,
+      [key]: !rank.permissions?.[key],
+    };
+    updateLocalRank(rank.id, { permissions: updated });
+  }
+
+  async function handleSaveRank(rank: Rank) {
+    if (!isSupabaseConfigured()) {
+      showNotice(`Звание «${rank.name}» обновлено в демо-режиме.`);
+      return;
+    }
+    const supabase = createClient();
+    const { error } = await supabase
+      .from('ranks')
+      .update({
+        name: rank.name,
+        rank_order: rank.rank_order,
+        badge_color: rank.badge_color,
+        description: rank.description,
+        permissions: rank.permissions,
+      })
+      .eq('id', rank.id);
+    if (!error) {
+      showNotice(`Звание «${rank.name}» сохранено.`);
+      router.refresh();
+    }
+  }
+
+  async function handleCreateRank(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newRankName.trim()) return;
+    if (!isSupabaseConfigured()) {
+      setRanks((prev) =>
+        [
+          ...prev,
+          {
+            id: `demo-rank-${Date.now()}`,
+            name: newRankName.trim(),
+            rank_order: parseInt(newRankOrder, 10) || 10,
+            badge_color: '#ffffff',
+            description: newRankDesc.trim(),
+            permissions: DEFAULT_PERMISSIONS,
+            created_at: new Date().toISOString(),
+          },
+        ].sort((a, b) => b.rank_order - a.rank_order)
+      );
+      setNewRankName('');
+      setNewRankDesc('');
+      return;
+    }
+    const supabase = createClient();
+    const { data } = await supabase
+      .from('ranks')
+      .insert({
+        name: newRankName.trim(),
+        rank_order: parseInt(newRankOrder, 10) || 10,
+        badge_color: '#ffffff',
+        description: newRankDesc.trim(),
+        permissions: DEFAULT_PERMISSIONS,
+      })
+      .select('*')
+      .single();
+    if (data) {
+      setRanks((prev) =>
+        [...prev, data as Rank].sort((a, b) => b.rank_order - a.rank_order)
+      );
+      setNewRankName('');
+      setNewRankDesc('');
+    }
+  }
+
+  async function handleDeleteRank(rank: Rank) {
+    if (!confirm(`Удалить звание «${rank.name}»?`)) return;
+    if (!isSupabaseConfigured()) {
+      setRanks((prev) => prev.filter((r) => r.id !== rank.id));
+      return;
+    }
+    const supabase = createClient();
+    const { error } = await supabase.from('ranks').delete().eq('id', rank.id);
+    if (!error) setRanks((prev) => prev.filter((r) => r.id !== rank.id));
+  }
+
+  async function handleCreateFormation(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newFormName.trim()) return;
+    const maxMembers = Math.max(1, parseInt(newFormMaxMembers, 10) || 3);
+    if (!isSupabaseConfigured()) {
+      setFormations((prev) => [
+        ...prev,
+        {
+          id: `demo-form-${Date.now()}`,
+          name: newFormName.trim(),
+          max_members: maxMembers,
+          description: newFormDesc.trim(),
+          parent_formation_id: null,
+          created_at: new Date().toISOString(),
+        },
+      ]);
+      setNewFormName('');
+      setNewFormMaxMembers('3');
+      setNewFormDesc('');
+      return;
+    }
+    const supabase = createClient();
+    const { data } = await supabase
+      .from('formations')
+      .insert({
+        name: newFormName.trim(),
+        max_members: maxMembers,
+        description: newFormDesc.trim(),
+      })
+      .select('*')
+      .single();
+    if (data) {
+      setFormations((prev) => [...prev, data as Formation]);
+      setNewFormName('');
+      setNewFormMaxMembers('3');
+      setNewFormDesc('');
+    }
+  }
+
+  async function handleDeleteFormation(f: Formation) {
+    if (!confirm(`Удалить формирование «${f.name}»?`)) return;
+    if (!isSupabaseConfigured()) {
+      setFormations((prev) => prev.filter((item) => item.id !== f.id));
+      return;
+    }
+    const supabase = createClient();
+    const { error } = await supabase.from('formations').delete().eq('id', f.id);
+    if (!error) setFormations((prev) => prev.filter((item) => item.id !== f.id));
+  }
+
+  function updateLocalLayer(id: string, patch: Partial<MapLayer>) {
+    setLayers((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  }
+
+  async function handleUploadLayerImage(layerId: string, file: File) {
+    if (!isSupabaseConfigured()) {
+      updateLocalLayer(layerId, { image_url: URL.createObjectURL(file) });
+      return;
+    }
+    setUploadingLayerId(layerId);
+    try {
+      const supabase = createClient();
+      const ext = file.name.split('.').pop() || 'png';
+      const path = `maps/${layerId}-${Date.now()}.${ext}`;
+      const { error } = await supabase.storage
+        .from('knr-media')
+        .upload(path, file, { upsert: true });
+      if (!error) {
+        const { data: pub } = supabase.storage.from('knr-media').getPublicUrl(path);
+        updateLocalLayer(layerId, { image_url: pub.publicUrl });
+      }
+    } finally {
+      setUploadingLayerId(null);
+    }
+  }
+
+  async function handleSaveLayer(layer: MapLayer) {
+    if (!isSupabaseConfigured()) {
+      showNotice(`Слой «${layer.display_name}» обновлён в демо-режиме.`);
+      return;
+    }
+    const supabase = createClient();
+    const { error } = await supabase
+      .from('map_layers')
+      .update({
+        image_url: layer.image_url,
+        min_x: layer.min_x,
+        max_x: layer.max_x,
+        min_z: layer.min_z,
+        max_z: layer.max_z,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', layer.id);
+    if (!error) showNotice(`Слой «${layer.display_name}» сохранён.`);
+  }
+
+  if (!canAccounts && !canRanks && !canFormations && !canLayers) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16">
+        <div className="panel p-8 text-center space-y-2">
+          <h1 className="text-lg font-medium text-white">Доступ ограничен</h1>
+          <p className="text-xs font-mono text-neutral-400">
+            Ваше звание не имеет административных прав Органа управления.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-10 space-y-6">
+      <div className="space-y-1.5">
+        <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-neutral-500">
+          Орган управления (ОГ)
+        </div>
+        <h1 className="text-3xl sm:text-4xl font-medium tracking-[-0.03em] text-white">
+          Панель управления
+        </h1>
+      </div>
+
+      {notice && (
+        <div className="p-3.5 rounded-xl bg-white/[0.06] border border-white/20 text-xs font-mono text-white">
+          {notice}
+        </div>
+      )}
+
+      {/* Pill Tabs */}
+      <div className="inline-flex flex-wrap gap-1 p-1 rounded-full bg-white/[0.04] border border-white/[0.08]">
+        {availableTabs
+          .filter((t) => t.allowed)
+          .map((t) => {
+            const Icon = t.icon;
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center gap-2 transition-colors cursor-pointer ${
+                  active ? 'bg-white text-black' : 'text-neutral-400 hover:text-white'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {t.label}
+              </button>
+            );
+          })}
+      </div>
+
+      {/* TAB 1: ACCOUNTS */}
+      {tab === 'accounts' && canAccounts && (
+        <div className="space-y-6">
+          <form onSubmit={handleCreateAccount} className="panel p-6 space-y-4">
+            <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
+              Выдача нового аккаунта
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <input
+                type="text"
+                required
+                value={accUsername}
+                onChange={(e) => setAccUsername(e.target.value)}
+                placeholder="Логин (латиница) *"
+                className="tactical-input font-mono"
+              />
+              <input
+                type="text"
+                required
+                minLength={6}
+                value={accPassword}
+                onChange={(e) => setAccPassword(e.target.value)}
+                placeholder="Пароль (от 6 симв.) *"
+                className="tactical-input font-mono"
+              />
+              <input
+                type="text"
+                required
+                value={accMcNick}
+                onChange={(e) => setAccMcNick(e.target.value)}
+                placeholder="Ник Minecraft *"
+                className="tactical-input font-mono"
+              />
+              <input
+                type="text"
+                value={accCallsign}
+                onChange={(e) => setAccCallsign(e.target.value)}
+                placeholder="Позывной"
+                className="tactical-input"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <CustomSelect
+                value={accRankId}
+                onChange={setAccRankId}
+                placeholder="Начальное звание"
+                options={[
+                  { value: '', label: 'Без звания' },
+                  ...ranks.map((r) => ({
+                    value: r.id,
+                    label: r.name,
+                    sublabel: `ранг ${r.rank_order}`,
+                  })),
+                ]}
+              />
+              <CustomSelect
+                value={accFormationId}
+                onChange={setAccFormationId}
+                placeholder="Формирование"
+                searchable
+                options={[
+                  { value: '', label: 'Без формирования' },
+                  ...formations.map((f) => ({
+                    value: f.id,
+                    label: f.name,
+                    sublabel: `до ${f.max_members} бойцов`,
+                  })),
+                ]}
+              />
+              <PlayerPicker
+                players={profiles}
+                value={accCommanderId}
+                onChange={setAccCommanderId}
+                placeholder="Непосредственный командир"
+                emptyLabel="Без командира"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={creatingAcc}
+              className="btn-primary px-5 py-2.5 text-xs disabled:opacity-40 cursor-pointer"
+            >
+              {creatingAcc ? 'Создание...' : 'Создать аккаунт'}
+            </button>
+          </form>
+
+          <div className="panel overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-white/[0.08] font-mono text-[10px] uppercase tracking-[0.14em] text-neutral-500">
+                    <th className="py-3.5 px-5">Логин</th>
+                    <th className="py-3.5 px-5">Ник Minecraft</th>
+                    <th className="py-3.5 px-5">Звание</th>
+                    <th className="py-3.5 px-5 text-right">Действия</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {profiles.map((p) => (
+                    <tr key={p.id} className="hover:bg-white/[0.02]">
+                      <td className="py-3.5 px-5 font-mono text-neutral-200">@{p.username}</td>
+                      <td className="py-3.5 px-5 text-white font-medium">{p.minecraft_nick}</td>
+                      <td className="py-3.5 px-5 font-mono text-neutral-400">
+                        {p.rank?.name || '—'}
+                      </td>
+                      <td className="py-3.5 px-5 text-right space-x-2">
+                        <button
+                          type="button"
+                          onClick={() => handleResetPassword(p)}
+                          className="btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono cursor-pointer"
+                        >
+                          <KeyRound className="w-3 h-3" /> Пароль
+                        </button>
+                        {p.id !== actor?.id && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAccount(p)}
+                            className="btn-secondary inline-flex items-center p-1.5 text-neutral-400 hover:text-white cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: RANKS */}
+      {tab === 'ranks' && canRanks && (
+        <div className="space-y-6">
+          <form onSubmit={handleCreateRank} className="panel p-6 space-y-3">
+            <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
+              Новое звание
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <input
+                type="text"
+                required
+                value={newRankName}
+                onChange={(e) => setNewRankName(e.target.value)}
+                placeholder="Название звания"
+                className="tactical-input"
+              />
+              <input
+                type="number"
+                required
+                value={newRankOrder}
+                onChange={(e) => setNewRankOrder(e.target.value)}
+                placeholder="Ранг (1..100)"
+                className="tactical-input font-mono"
+              />
+              <input
+                type="text"
+                value={newRankDesc}
+                onChange={(e) => setNewRankDesc(e.target.value)}
+                placeholder="Описание"
+                className="tactical-input"
+              />
+              <button
+                type="submit"
+                className="btn-primary px-4 py-2 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> Добавить
+              </button>
+            </div>
+          </form>
+
+          <div className="space-y-4">
+            {ranks.map((rank) => (
+              <div key={rank.id} className="panel p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <input
+                      type="text"
+                      value={rank.name}
+                      onChange={(e) => updateLocalRank(rank.id, { name: e.target.value })}
+                      className="tactical-input font-medium w-56"
+                    />
+                    <div className="flex items-center gap-1.5 font-mono text-xs text-neutral-400">
+                      <span>Ранг</span>
+                      <input
+                        type="number"
+                        value={rank.rank_order}
+                        onChange={(e) =>
+                          updateLocalRank(rank.id, {
+                            rank_order: parseInt(e.target.value, 10) || 0,
+                          })
+                        }
+                        className="tactical-input w-20 font-mono text-center"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSaveRank(rank)}
+                      className="btn-primary px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Save className="w-3.5 h-3.5" /> Сохранить
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteRank(rank)}
+                      className="btn-secondary p-2 text-neutral-400 hover:text-white cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {(Object.keys(PERMISSION_LABELS) as PermissionKey[]).map((key) => {
+                    const checked = Boolean(rank.permissions?.[key]);
+                    return (
+                      <label
+                        key={key}
+                        className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-colors ${
+                          checked
+                            ? 'bg-white/[0.07] border-white/30'
+                            : 'bg-white/[0.02] border-white/[0.06] hover:border-white/15'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleRankPermission(rank, key)}
+                          className="mt-0.5 accent-white"
+                        />
+                        <div>
+                          <div className="text-xs font-medium text-white">
+                            {PERMISSION_LABELS[key].label}
+                          </div>
+                          <div className="text-[11px] text-neutral-500">
+                            {PERMISSION_LABELS[key].hint}
+                          </div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: FORMATIONS */}
+      {tab === 'formations' && canFormations && (
+        <div className="space-y-6">
+          <form onSubmit={handleCreateFormation} className="panel p-6 space-y-3">
+            <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
+              Новое воинское формирование
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <input
+                type="text"
+                required
+                value={newFormName}
+                onChange={(e) => setNewFormName(e.target.value)}
+                placeholder="Название формирования"
+                className="tactical-input"
+              />
+              <div className="relative">
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  required
+                  value={newFormMaxMembers}
+                  onChange={(e) => setNewFormMaxMembers(e.target.value)}
+                  placeholder="Кол-во бойцов"
+                  className="tactical-input w-full font-mono pr-20"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-neutral-500 pointer-events-none">
+                  бойцов
+                </span>
+              </div>
+              <input
+                type="text"
+                value={newFormDesc}
+                onChange={(e) => setNewFormDesc(e.target.value)}
+                placeholder="Назначение"
+                className="tactical-input"
+              />
+              <button
+                type="submit"
+                className="btn-primary px-4 py-2 text-xs cursor-pointer"
+              >
+                Создать
+              </button>
+            </div>
+          </form>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {formations.map((f) => {
+              const memberCount = profiles.filter((p) => p.formation_id === f.id).length;
+              return (
+                <div
+                  key={f.id}
+                  className="panel p-5 flex items-start justify-between gap-3"
+                >
+                  <div>
+                    <span className="mono-pill text-[10px]">
+                      Состав: {memberCount} / {f.max_members} бойцов
+                    </span>
+                    <div className="text-base font-medium text-white mt-2">{f.name}</div>
+                    {f.description && (
+                      <p className="text-xs text-neutral-400 mt-1">{f.description}</p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteFormation(f)}
+                    className="btn-secondary p-2 text-neutral-400 hover:text-white cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: MAP LAYERS */}
+      {tab === 'layers' && canLayers && (
+        <div className="space-y-4">
+          {layers.map((layer) => (
+            <div key={layer.id} className="panel p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+                <div>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500">
+                    {layer.dimension}
+                  </span>
+                  <h3 className="text-base font-medium text-white">{layer.display_name}</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleSaveLayer(layer)}
+                  className="btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" /> Сохранить калибровку
+                </button>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={layer.image_url || ''}
+                  onChange={(e) => updateLocalLayer(layer.id, { image_url: e.target.value })}
+                  placeholder="URL изображения карты или загрузите файл →"
+                  className="tactical-input flex-1 font-mono text-xs"
+                />
+                <label className="btn-secondary px-4 py-2 text-xs font-mono inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
+                  <Upload className="w-3.5 h-3.5" />
+                  {uploadingLayerId === layer.id ? 'Загрузка...' : 'Загрузить'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void handleUploadLayerImage(layer.id, f);
+                    }}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-[10px] font-mono uppercase text-neutral-500 mb-1">
+                    Min X (Запад)
+                  </label>
+                  <input
+                    type="number"
+                    value={layer.min_x}
+                    onChange={(e) =>
+                      updateLocalLayer(layer.id, { min_x: parseInt(e.target.value, 10) || 0 })
+                    }
+                    className="tactical-input w-full font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-mono uppercase text-neutral-500 mb-1">
+                    Max X (Восток)
+                  </label>
+                  <input
+                    type="number"
+                    value={layer.max_x}
+                    onChange={(e) =>
+                      updateLocalLayer(layer.id, { max_x: parseInt(e.target.value, 10) || 0 })
+                    }
+                    className="tactical-input w-full font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-mono uppercase text-neutral-500 mb-1">
+                    Min Z (Север)
+                  </label>
+                  <input
+                    type="number"
+                    value={layer.min_z}
+                    onChange={(e) =>
+                      updateLocalLayer(layer.id, { min_z: parseInt(e.target.value, 10) || 0 })
+                    }
+                    className="tactical-input w-full font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-mono uppercase text-neutral-500 mb-1">
+                    Max Z (Юг)
+                  </label>
+                  <input
+                    type="number"
+                    value={layer.max_z}
+                    onChange={(e) =>
+                      updateLocalLayer(layer.id, { max_z: parseInt(e.target.value, 10) || 0 })
+                    }
+                    className="tactical-input w-full font-mono"
+                  />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

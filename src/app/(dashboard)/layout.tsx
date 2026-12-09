@@ -1,0 +1,35 @@
+import { redirect } from 'next/navigation';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { AuthProvider } from '@/components/AuthProvider';
+import { Sidebar } from '@/components/Sidebar';
+import type { Profile } from '@/types/database';
+
+export default async function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect('/login');
+  }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('*, rank:ranks(*), formation:formations(*)')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  return (
+    <AuthProvider initialProfile={(profile as Profile) ?? null}>
+      <div className="min-h-screen flex flex-col mono-ambient-bg text-[#fafafa]">
+        <Sidebar />
+        <main className="flex-1 flex flex-col min-w-0">{children}</main>
+      </div>
+    </AuthProvider>
+  );
+}
