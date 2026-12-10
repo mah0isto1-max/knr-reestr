@@ -2,6 +2,7 @@ import type { PermissionKey, Profile, RankPermissions } from '@/types/database';
 
 export const DEFAULT_PERMISSIONS: RankPermissions = {
   map_place_own: true,
+  map_draw: false,
   map_moderate_all: false,
   map_see_classified: false,
   map_manage_layers: false,
@@ -19,6 +20,10 @@ export const PERMISSION_LABELS: Record<PermissionKey, { label: string; hint: str
   map_place_own: {
     label: 'Свои метки на карте',
     hint: 'Постановка, правка и удаление собственных меток',
+  },
+  map_draw: {
+    label: 'Рисование на карте',
+    hint: 'Стрелки, линии, границы, радиусы, карандаш и планы операций',
   },
   map_moderate_all: {
     label: 'Модерация всех меток',

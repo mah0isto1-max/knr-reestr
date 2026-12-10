@@ -201,6 +201,8 @@ export function TacticalMap({
 
   const canPlace =
     hasPermission(profile, 'map_place_own') || hasPermission(profile, 'map_moderate_all');
+  const canDraw =
+    hasPermission(profile, 'map_draw') || hasPermission(profile, 'map_moderate_all');
   const canModerateAll = hasPermission(profile, 'map_moderate_all');
   const myRankOrder = getRankOrder(profile);
 
@@ -1202,7 +1204,7 @@ export function TacticalMap({
                   ...plans.map((p) => ({ value: p.id, label: p.name })),
                 ]}
               />
-              {canPlace && (
+              {canDraw && (
                 <button
                   type="button"
                   onClick={() => setCreatePlanOpen(true)}
@@ -1330,7 +1332,7 @@ export function TacticalMap({
         <div ref={mapContainerRef} className="w-full h-full" />
 
         {/* Squad / Iron Nest Tactical Drawing Toolbar */}
-        {canPlace && (
+        {canDraw && (
           <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[1000] flex flex-col items-center gap-2 max-w-[calc(100%-2rem)]">
             <div className="flex flex-wrap items-center justify-center gap-1 px-2 py-1.5 rounded-full bg-[#0a0a0c]/92 border border-white/15 backdrop-blur-md shadow-2xl">
               {(

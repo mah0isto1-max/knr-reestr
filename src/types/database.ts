@@ -1,5 +1,6 @@
 export interface RankPermissions {
   map_place_own: boolean;
+  map_draw: boolean;
   map_moderate_all: boolean;
   map_see_classified: boolean;
   map_manage_layers: boolean;
