@@ -119,7 +119,7 @@ export interface MapMarker {
   creator?: Pick<Profile, 'id' | 'minecraft_nick' | 'callsign'> | null;
 }
 
-export type DrawingKind = 'arrow' | 'line' | 'polygon' | 'circle';
+export type DrawingKind = 'arrow' | 'line' | 'polygon' | 'circle' | 'freehand';
 
 export interface MapDrawing {
   id: string;

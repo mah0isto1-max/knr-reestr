@@ -19,6 +19,8 @@ import {
   Pentagon,
   Circle as CircleIcon,
   Undo2,
+  Pencil,
+  Eraser,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/components/AuthProvider';
@@ -56,7 +58,10 @@ const DRAW_KIND_LABELS: Record<DrawingKind, string> = {
   line: 'Линия / Фронт',
   polygon: 'Зона / Граница',
   circle: 'Радиус / Сектор',
+  freehand: 'Карандаш',
 };
+
+type MapToolMode = 'select' | 'eraser' | DrawingKind;
 
 interface ParsedPing {
   expiresAt: number;
@@ -121,7 +126,7 @@ export function TacticalMap({
   const activeLayer = layers[0] ?? null;
 
   // Squad / Iron Nest Tactical Drawing State
-  const [drawTool, setDrawTool] = useState<'select' | DrawingKind>('select');
+  const [drawTool, setDrawTool] = useState<MapToolMode>('select');
   const [drawColor, setDrawColor] = useState<string>('#ffffff');
   const [drawDashed, setDrawDashed] = useState<boolean>(false);
   const [drawLabel, setDrawLabel] = useState<string>('');
@@ -129,6 +134,7 @@ export function TacticalMap({
   const [hoverPoint, setHoverPoint] = useState<[number, number] | null>(null);
   const [selectedDrawing, setSelectedDrawing] = useState<MapDrawing | null>(null);
   const [savingDrawing, setSavingDrawing] = useState(false);
+  const [clearAllOpen, setClearAllOpen] = useState(false);
 
   const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'live' | 'offline'>(
     'connecting'
@@ -179,7 +185,10 @@ export function TacticalMap({
   drawToolRef.current = drawTool;
   const draftPointsRef = useRef(draftPoints);
   draftPointsRef.current = draftPoints;
+  const isFreehandActiveRef = useRef(false);
+  const freehandPointsRef = useRef<[number, number][]>([]);
   const finishDrawingRef = useRef<((pts: [number, number][]) => Promise<void>) | null>(null);
+  const deleteDrawingRef = useRef<((d: MapDrawing) => Promise<void>) | null>(null);
   const cleanedIdsRef = useRef<Set<string>>(new Set());
 
   const canPlace =
@@ -357,17 +366,57 @@ export function TacticalMap({
     markersGroupRef.current = L.layerGroup().addTo(map);
     pingsGroupRef.current = L.layerGroup().addTo(map);
 
+    map.on('mousedown', (e: L.LeafletMouseEvent) => {
+      if (drawToolRef.current !== 'freehand' || e.originalEvent.button !== 0) return;
+      const mc = latLngToMc(e.latlng.lat, e.latlng.lng);
+      isFreehandActiveRef.current = true;
+      freehandPointsRef.current = [[mc.x, mc.z]];
+      setDraftPoints([[mc.x, mc.z]]);
+    });
+
     map.on('mousemove', (e: L.LeafletMouseEvent) => {
       const mc = latLngToMc(e.latlng.lat, e.latlng.lng);
       setCursorCoords(mc);
-      if (drawToolRef.current !== 'select' && draftPointsRef.current.length > 0) {
+
+      if (drawToolRef.current === 'freehand' && isFreehandActiveRef.current) {
+        const pts = freehandPointsRef.current;
+        const last = pts[pts.length - 1];
+        // Sample points cleanly so strokes are smooth yet lightweight
+        if (!last || Math.hypot(mc.x - last[0], mc.z - last[1]) >= 12) {
+          const updated: [number, number][] = [...pts, [mc.x, mc.z]];
+          freehandPointsRef.current = updated;
+          setDraftPoints(updated);
+        }
+        return;
+      }
+
+      if (
+        drawToolRef.current !== 'select' &&
+        drawToolRef.current !== 'eraser' &&
+        drawToolRef.current !== 'freehand' &&
+        draftPointsRef.current.length > 0
+      ) {
         setHoverPoint([mc.x, mc.z]);
+      }
+    });
+
+    map.on('mouseup', () => {
+      if (drawToolRef.current !== 'freehand' || !isFreehandActiveRef.current) return;
+      isFreehandActiveRef.current = false;
+      const finalPts = freehandPointsRef.current;
+      freehandPointsRef.current = [];
+      if (finalPts.length >= 2) {
+        void finishDrawingRef.current?.(finalPts);
+      } else {
+        setDraftPoints([]);
       }
     });
 
     map.on('contextmenu', (e: L.LeafletMouseEvent) => {
       L.DomEvent.preventDefault(e.originalEvent);
       if (drawToolRef.current !== 'select') {
+        isFreehandActiveRef.current = false;
+        freehandPointsRef.current = [];
         setDraftPoints([]);
         setHoverPoint(null);
         return;
@@ -385,6 +434,11 @@ export function TacticalMap({
     map.on('click', (e: L.LeafletMouseEvent) => {
       setPingMenu(null);
       const coords = latLngToMc(e.latlng.lat, e.latlng.lng);
+
+      // Ignore click for eraser & freehand (handled by hitboxes / mousedown-mouseup)
+      if (drawToolRef.current === 'eraser' || drawToolRef.current === 'freehand') {
+        return;
+      }
 
       // Tactical drawing click handler
       if (drawToolRef.current !== 'select') {
@@ -601,6 +655,17 @@ export function TacticalMap({
     }
   }, [visibleMarkers, selectedMarker, activePings, nowTick]);
 
+  // Disable map dragging while Pencil (freehand) is active so dragging draws smoothly
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (drawTool === 'freehand') {
+      map.dragging.disable();
+    } else {
+      map.dragging.enable();
+    }
+  }, [drawTool]);
+
   // 5b. Render saved tactical drawings + live draft preview (Squad / Iron Nest style)
   useEffect(() => {
     const drawGroup = drawingsGroupRef.current;
@@ -614,14 +679,22 @@ export function TacticalMap({
         const latLngs = d.points.map(([x, z]) => mcToLatLng(x, z));
         const commonOpts: L.PathOptions = {
           color: d.color || '#ffffff',
-          weight: isSel ? 4 : 2.6,
-          opacity: isSel ? 1 : 0.88,
+          weight: isSel ? 4 : 2.8,
+          opacity: isSel ? 1 : 0.9,
           dashArray: d.dashed ? '10 8' : undefined,
+          lineCap: 'round',
+          lineJoin: 'round',
         };
 
-        const bindSelect = (layer: L.Layer) => {
+        const bindInteraction = (layer: L.Layer) => {
           layer.on('click', (ev) => {
             L.DomEvent.stopPropagation(ev);
+            if (drawToolRef.current === 'eraser') {
+              if (canModerateAll || d.created_by === profile?.id) {
+                void deleteDrawingRef.current?.(d);
+              }
+              return;
+            }
             if (drawToolRef.current !== 'select') return;
             setSelectedMarker(null);
             setSelectedDrawing(d);
@@ -638,7 +711,7 @@ export function TacticalMap({
             fillColor: d.color || '#ffffff',
             fillOpacity: isSel ? 0.2 : 0.1,
           });
-          bindSelect(circle);
+          bindInteraction(circle);
           circle.addTo(drawGroup);
         } else if (d.kind === 'polygon' && latLngs.length >= 3) {
           const poly = L.polygon(latLngs, {
@@ -646,12 +719,20 @@ export function TacticalMap({
             fillColor: d.color || '#ffffff',
             fillOpacity: isSel ? 0.22 : 0.11,
           });
-          bindSelect(poly);
+          bindInteraction(poly);
           poly.addTo(drawGroup);
         } else {
-          // line or arrow
-          const line = L.polyline(latLngs, commonOpts);
-          bindSelect(line);
+          // line, arrow, or freehand — add a wide 22px invisible hitbox so clicking/erasing is effortless!
+          const hitLine = L.polyline(latLngs, {
+            color: '#ffffff',
+            weight: 22,
+            opacity: 0.001,
+            interactive: true,
+          });
+          bindInteraction(hitLine);
+          hitLine.addTo(drawGroup);
+
+          const line = L.polyline(latLngs, { ...commonOpts, interactive: false });
           line.addTo(drawGroup);
 
           if (d.kind === 'arrow' && latLngs.length >= 2) {
@@ -664,7 +745,7 @@ export function TacticalMap({
               fillColor: d.color || '#ffffff',
               fillOpacity: 0.95,
             });
-            bindSelect(head);
+            bindInteraction(head);
             head.addTo(drawGroup);
           }
         }
@@ -685,14 +766,21 @@ export function TacticalMap({
     const draftGroup = draftGroupRef.current;
     if (draftGroup) {
       draftGroup.clearLayers();
-      if (drawTool !== 'select' && draftPoints.length > 0) {
-        const previewPts = hoverPoint ? [...draftPoints, hoverPoint] : draftPoints;
+      if (drawTool !== 'select' && drawTool !== 'eraser' && draftPoints.length > 0) {
+        const previewPts =
+          drawTool === 'freehand'
+            ? draftPoints
+            : hoverPoint
+            ? [...draftPoints, hoverPoint]
+            : draftPoints;
         const latLngs = previewPts.map(([x, z]) => mcToLatLng(x, z));
         const opts: L.PathOptions = {
           color: drawColor,
-          weight: 2.5,
-          opacity: 0.9,
-          dashArray: '6 6',
+          weight: 2.8,
+          opacity: 0.92,
+          dashArray: drawTool === 'freehand' ? (drawDashed ? '10 8' : undefined) : '6 6',
+          lineCap: 'round',
+          lineJoin: 'round',
           interactive: false,
         };
 
@@ -727,23 +815,36 @@ export function TacticalMap({
           }
         }
 
-        for (const [x, z] of draftPoints) {
-          L.circleMarker(mcToLatLng(x, z), {
-            radius: 4,
-            color: drawColor,
-            fillColor: '#070708',
-            fillOpacity: 1,
-            weight: 2,
-            interactive: false,
-          }).addTo(draftGroup);
+        if (drawTool !== 'freehand') {
+          for (const [x, z] of draftPoints) {
+            L.circleMarker(mcToLatLng(x, z), {
+              radius: 4,
+              color: drawColor,
+              fillColor: '#070708',
+              fillOpacity: 1,
+              weight: 2,
+              interactive: false,
+            }).addTo(draftGroup);
+          }
         }
       }
     }
-  }, [drawings, activeLayer, selectedDrawing, drawTool, draftPoints, hoverPoint, drawColor]);
+  }, [
+    drawings,
+    activeLayer,
+    selectedDrawing,
+    drawTool,
+    draftPoints,
+    hoverPoint,
+    drawColor,
+    drawDashed,
+    canModerateAll,
+    profile?.id,
+  ]);
 
   // Save drawing handler
   async function saveDrawing(pointsToSave: [number, number][]) {
-    if (!activeLayer || drawTool === 'select') return;
+    if (!activeLayer || drawTool === 'select' || drawTool === 'eraser') return;
     const minPts = drawTool === 'polygon' ? 3 : 2;
     if (pointsToSave.length < minPts) return;
 
@@ -787,6 +888,22 @@ export function TacticalMap({
     if (!error) {
       setDrawings((prev) => prev.filter((item) => item.id !== d.id));
       if (selectedDrawing?.id === d.id) setSelectedDrawing(null);
+    }
+  }
+
+  deleteDrawingRef.current = handleDeleteDrawing;
+
+  async function confirmClearAllDrawings() {
+    setClearAllOpen(false);
+    if (!activeLayer) return;
+    const supabase = createClient();
+    const { error } = await supabase
+      .from('map_drawings')
+      .delete()
+      .eq('layer_id', activeLayer.id);
+    if (!error) {
+      setDrawings([]);
+      setSelectedDrawing(null);
     }
   }
 
@@ -1103,10 +1220,12 @@ export function TacticalMap({
               {(
                 [
                   { id: 'select', label: 'Курсор', icon: MousePointer2 },
+                  { id: 'freehand', label: 'Карандаш', icon: Pencil },
                   { id: 'arrow', label: 'Стрелка', icon: MoveUpRight },
                   { id: 'line', label: 'Линия', icon: Spline },
                   { id: 'polygon', label: 'Граница', icon: Pentagon },
                   { id: 'circle', label: 'Радиус', icon: CircleIcon },
+                  { id: 'eraser', label: 'Ластик', icon: Eraser },
                 ] as const
               ).map((t) => {
                 const Icon = t.icon;
@@ -1120,6 +1239,8 @@ export function TacticalMap({
                       setPlacingMode(false);
                       setDraftPoints([]);
                       setHoverPoint(null);
+                      isFreehandActiveRef.current = false;
+                      freehandPointsRef.current = [];
                     }}
                     className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
                       active
@@ -1129,12 +1250,23 @@ export function TacticalMap({
                     title={t.label}
                   >
                     <Icon className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">{t.label}</span>
+                    <span className="hidden md:inline">{t.label}</span>
                   </button>
                 );
               })}
 
-              {drawTool !== 'select' && (
+              {canModerateAll && drawings.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setClearAllOpen(true)}
+                  className="px-2.5 py-1.5 rounded-full text-xs font-mono text-neutral-400 hover:text-white hover:bg-white/[0.08] flex items-center gap-1 transition-colors cursor-pointer"
+                  title="Очистить все рисунки"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+
+              {drawTool !== 'select' && drawTool !== 'eraser' && (
                 <>
                   <span className="w-px h-5 bg-white/15 mx-1" />
                   <div className="flex items-center gap-1.5 px-1">
@@ -1169,8 +1301,20 @@ export function TacticalMap({
               )}
             </div>
 
-            {/* Active Draft Controls */}
-            {drawTool !== 'select' && (
+            {/* Active Tool Hint / Draft Controls */}
+            {drawTool === 'eraser' && (
+              <div className="px-3.5 py-1.5 rounded-full bg-[#0a0a0c]/92 border border-white/15 backdrop-blur-md text-xs font-mono text-neutral-200 shadow-xl">
+                Кликните по любому рисунку или линии — он сразу удалится
+              </div>
+            )}
+
+            {drawTool === 'freehand' && (
+              <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0a0a0c]/92 border border-white/15 backdrop-blur-md text-xs font-mono text-neutral-200 shadow-xl">
+                <span>Зажмите ЛКМ и рисуйте на карте</span>
+              </div>
+            )}
+
+            {drawTool !== 'select' && drawTool !== 'eraser' && drawTool !== 'freehand' && (
               <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-full bg-[#0a0a0c]/92 border border-white/15 backdrop-blur-md text-xs shadow-xl">
                 <input
                   type="text"
@@ -1645,6 +1789,15 @@ export function TacticalMap({
         confirmLabel="Удалить"
         onConfirm={confirmDeleteMarker}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={clearAllOpen}
+        title="Очистить все рисунки на карте?"
+        description="Все стрелки, линии, границы, круги и карандашные пометки будут удалены у всех участников."
+        confirmLabel="Очистить всё"
+        onConfirm={confirmClearAllDrawings}
+        onCancel={() => setClearAllOpen(false)}
       />
     </div>
   );
