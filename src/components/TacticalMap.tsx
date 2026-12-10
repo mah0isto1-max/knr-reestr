@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import L from 'leaflet';
 import {
   Crosshair,
@@ -14,23 +14,40 @@ import {
   Lock,
   X,
 } from 'lucide-react';
-import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/components/AuthProvider';
 import { getRankOrder, hasPermission } from '@/lib/permissions';
 import { MARKER_CATEGORY_META } from '@/lib/constants';
 import { MarkerCategoryIcon, getMarkerSvgMarkup } from '@/components/Icons';
 import { CustomSelect } from '@/components/CustomSelect';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { MapLayer, MapMarker, MarkerCategory, Rank } from '@/types/database';
 
-interface TempPing {
-  id: string;
-  title: string;
-  coord_x: number;
-  coord_z: number;
-  author: string;
+interface TacticalMapProps {
+  initialLayers: MapLayer[];
+  initialMarkers: MapMarker[];
+  ranks: Rank[];
+}
+
+interface ParsedPing {
   expiresAt: number;
+  author: string;
+}
+
+const PING_REGEX = /^\[\[PING:(\d+)\|([^\]]*)\]\]$/;
+
+function encodePingDescription(expiresAt: number, author: string): string {
+  return `[[PING:${expiresAt}|${author.replace(/[\[\]|]/g, '')}]]`;
+}
+
+function parsePingMeta(description: string | null | undefined): ParsedPing | null {
+  if (!description) return null;
+  const match = description.trim().match(PING_REGEX);
+  if (!match) return null;
+  return {
+    expiresAt: Number(match[1]),
+    author: match[2] || 'Боец',
+  };
 }
 
 const QUICK_PING_PRESETS = [
@@ -50,12 +67,6 @@ const PING_DURATIONS = [
   { label: '3м', seconds: 180 },
 ];
 
-interface TacticalMapProps {
-  initialLayers: MapLayer[];
-  initialMarkers: MapMarker[];
-  ranks: Rank[];
-}
-
 function mcToLatLng(x: number, z: number): [number, number] {
   return [-z, x];
 }
@@ -69,19 +80,14 @@ export function TacticalMap({
   initialMarkers,
   ranks,
 }: TacticalMapProps) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const focusMarkerId = searchParams.get('marker');
   const { profile } = useAuth();
 
   const [layers, setLayers] = useState<MapLayer[]>(initialLayers);
-  const [markers, setMarkers] = useState<MapMarker[]>(initialMarkers);
-  const [activeLayerId, setActiveLayerId] = useState<string>(() => {
-    if (focusMarkerId) {
-      const target = initialMarkers.find((m) => m.id === focusMarkerId);
-      if (target) return target.layer_id;
-    }
-    return initialLayers[0]?.id ?? '';
-  });
+  const [allMarkers, setAllMarkers] = useState<MapMarker[]>(initialMarkers);
+  const activeLayer = layers[0] ?? null;
 
   const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'live' | 'offline'>(
     'connecting'
@@ -97,7 +103,6 @@ export function TacticalMap({
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<MapMarker | null>(null);
-  const [tempPings, setTempPings] = useState<TempPing[]>([]);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const [pingMenu, setPingMenu] = useState<{
     screenX: number;
@@ -107,6 +112,8 @@ export function TacticalMap({
   } | null>(null);
   const [pingDuration, setPingDuration] = useState<number>(60);
   const [customPingText, setCustomPingText] = useState('');
+  const [pingError, setPingError] = useState<string | null>(null);
+
   const [editingMarkerId, setEditingMarkerId] = useState<string | null>(null);
   const [formTitle, setFormTitle] = useState('');
   const [formCategory, setFormCategory] = useState<MarkerCategory>('base');
@@ -123,24 +130,37 @@ export function TacticalMap({
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
   const markersGroupRef = useRef<L.LayerGroup | null>(null);
   const pingsGroupRef = useRef<L.LayerGroup | null>(null);
-  const channelRef = useRef<RealtimeChannel | null>(null);
   const placingModeRef = useRef(placingMode);
   placingModeRef.current = placingMode;
+  const cleanedIdsRef = useRef<Set<string>>(new Set());
 
   const canPlace =
     hasPermission(profile, 'map_place_own') || hasPermission(profile, 'map_moderate_all');
   const canModerateAll = hasPermission(profile, 'map_moderate_all');
   const myRankOrder = getRankOrder(profile);
 
-  const activeLayer = useMemo(
-    () => layers.find((l) => l.id === activeLayerId) ?? layers[0] ?? null,
-    [layers, activeLayerId]
-  );
+  // Split permanent markers vs active temporary timed pings
+  const { permanentMarkers, activePings } = useMemo(() => {
+    const perm: MapMarker[] = [];
+    const pings: { marker: MapMarker; meta: ParsedPing }[] = [];
+
+    for (const m of allMarkers) {
+      if (activeLayer && m.layer_id !== activeLayer.id) continue;
+      const pingMeta = parsePingMeta(m.description);
+      if (pingMeta) {
+        if (pingMeta.expiresAt > nowTick) {
+          pings.push({ marker: m, meta: pingMeta });
+        }
+      } else {
+        perm.push(m);
+      }
+    }
+    return { permanentMarkers: perm, activePings: pings };
+  }, [allMarkers, activeLayer, nowTick]);
 
   const visibleMarkers = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return markers.filter((m) => {
-      if (m.layer_id !== activeLayer?.id) return false;
+    return permanentMarkers.filter((m) => {
       if (categoryFilter !== 'all' && m.category !== categoryFilter) return false;
       if (q) {
         const hay = `${m.title} ${m.description} ${m.coord_x} ${m.coord_z}`.toLowerCase();
@@ -148,14 +168,29 @@ export function TacticalMap({
       }
       return true;
     });
-  }, [markers, activeLayer, categoryFilter, search]);
+  }, [permanentMarkers, categoryFilter, search]);
 
+  // 1. Always fetch fresh markers & layers on mount (bypasses Next.js client router cache!)
   useEffect(() => {
-    if (!isSupabaseConfigured()) {
-      setRealtimeStatus('live');
-      return;
-    }
     const supabase = createClient();
+    let cancelled = false;
+
+    async function loadFresh() {
+      const [{ data: freshLayers }, { data: freshMarkers }] = await Promise.all([
+        supabase.from('map_layers').select('*').eq('dimension', 'overworld'),
+        supabase.from('map_markers').select('*').order('updated_at', { ascending: false }),
+      ]);
+      if (cancelled) return;
+      if (freshLayers && freshLayers.length > 0) {
+        setLayers(freshLayers as MapLayer[]);
+      }
+      if (freshMarkers) {
+        setAllMarkers(freshMarkers as MapMarker[]);
+      }
+    }
+
+    void loadFresh();
+
     const channel = supabase
       .channel('knr-tactical-map-realtime')
       .on(
@@ -164,18 +199,19 @@ export function TacticalMap({
         (payload) => {
           if (payload.eventType === 'INSERT') {
             const incoming = payload.new as MapMarker;
-            setMarkers((prev) =>
+            setNowTick(Date.now());
+            setAllMarkers((prev) =>
               prev.some((m) => m.id === incoming.id) ? prev : [incoming, ...prev]
             );
           } else if (payload.eventType === 'UPDATE') {
             const updated = payload.new as MapMarker;
-            setMarkers((prev) =>
+            setAllMarkers((prev) =>
               prev.map((m) => (m.id === updated.id ? { ...m, ...updated } : m))
             );
             setSelectedMarker((cur) => (cur?.id === updated.id ? { ...cur, ...updated } : cur));
           } else if (payload.eventType === 'DELETE') {
             const deletedId = (payload.old as { id: string }).id;
-            setMarkers((prev) => prev.filter((m) => m.id !== deletedId));
+            setAllMarkers((prev) => prev.filter((m) => m.id !== deletedId));
             setSelectedMarker((cur) => (cur?.id === deletedId ? null : cur));
           }
         }
@@ -188,50 +224,62 @@ export function TacticalMap({
           setLayers((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
         }
       )
-      .on('broadcast', { event: 'temp_ping' }, ({ payload }) => {
-        const incoming = payload as TempPing;
-        if (!incoming?.id || incoming.expiresAt <= Date.now()) return;
-        setTempPings((prev) =>
-          prev.some((p) => p.id === incoming.id) ? prev : [...prev, incoming]
-        );
-      })
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') setRealtimeStatus('live');
         else if (status === 'CLOSED' || status === 'CHANNEL_ERROR')
           setRealtimeStatus('offline');
       });
 
-    channelRef.current = channel;
-
     return () => {
-      channelRef.current = null;
+      cancelled = true;
       void supabase.removeChannel(channel);
     };
   }, []);
 
-  // Tick every second while temporary pings exist to update countdown & auto-expire
+  // 2. Tick every second for active timed pings & clean up expired DB rows owned by us
   useEffect(() => {
-    if (tempPings.length === 0) return;
+    const hasAnyPingRow = allMarkers.some((m) => parsePingMeta(m.description) !== null);
+    if (!hasAnyPingRow) return;
+
     const timer = setInterval(() => {
       const now = Date.now();
       setNowTick(now);
-      setTempPings((prev) => prev.filter((p) => p.expiresAt > now));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [tempPings.length]);
 
+      const expiredOwn = allMarkers.filter((m) => {
+        const meta = parsePingMeta(m.description);
+        if (!meta || meta.expiresAt > now) return false;
+        if (cleanedIdsRef.current.has(m.id)) return false;
+        return m.created_by === profile?.id || canModerateAll;
+      });
+
+      if (expiredOwn.length > 0) {
+        const supabase = createClient();
+        for (const item of expiredOwn) {
+          cleanedIdsRef.current.add(item.id);
+          void supabase.from('map_markers').delete().eq('id', item.id);
+        }
+        setAllMarkers((prev) =>
+          prev.filter((m) => !expiredOwn.some((ex) => ex.id === m.id))
+        );
+      }
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [allMarkers, profile?.id, canModerateAll]);
+
+  // 3. Initialize Leaflet map once
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
     const map = L.map(mapContainerRef.current, {
       crs: L.CRS.Simple,
-      minZoom: -4,
-      maxZoom: 4,
+      minZoom: -5,
+      maxZoom: 3,
       zoomSnap: 0.25,
       zoomDelta: 0.5,
       attributionControl: false,
       center: [0, 0],
-      zoom: -1,
+      zoom: -2,
     });
 
     layerGroupRef.current = L.layerGroup().addTo(map);
@@ -245,11 +293,12 @@ export function TacticalMap({
     map.on('contextmenu', (e: L.LeafletMouseEvent) => {
       L.DomEvent.preventDefault(e.originalEvent);
       const coords = latLngToMc(e.latlng.lat, e.latlng.lng);
-      const menuW = 280;
-      const menuH = 260;
+      const menuW = 288;
+      const menuH = 290;
       const x = Math.min(window.innerWidth - menuW - 12, Math.max(12, e.originalEvent.clientX));
       const y = Math.min(window.innerHeight - menuH - 12, Math.max(12, e.originalEvent.clientY));
       setCustomPingText('');
+      setPingError(null);
       setPingMenu({ screenX: x, screenY: y, mcX: coords.x, mcZ: coords.z });
     });
 
@@ -281,6 +330,11 @@ export function TacticalMap({
     };
   }, []);
 
+  // 4. Render map image + coordinate grid (only re-runs if layer image/bounds change)
+  const layerSignature = activeLayer
+    ? `${activeLayer.id}|${activeLayer.image_url}|${activeLayer.min_x}|${activeLayer.max_x}|${activeLayer.min_z}|${activeLayer.max_z}`
+    : '';
+
   useEffect(() => {
     const map = mapRef.current;
     const baseGroup = layerGroupRef.current;
@@ -294,7 +348,7 @@ export function TacticalMap({
     ];
 
     if (activeLayer.image_url) {
-      L.imageOverlay(activeLayer.image_url, bounds, { opacity: 0.9 }).addTo(baseGroup);
+      L.imageOverlay(activeLayer.image_url, bounds, { opacity: 0.92 }).addTo(baseGroup);
     }
 
     const span = Math.max(
@@ -337,77 +391,78 @@ export function TacticalMap({
       color: '#ffffff',
       weight: 1,
       fill: false,
-      opacity: 0.18,
+      opacity: 0.2,
       interactive: false,
     }).addTo(baseGroup);
 
     map.fitBounds(bounds, { padding: [32, 32] });
-  }, [activeLayer]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layerSignature]);
 
+  // 5. Render permanent markers & active timed pings
   useEffect(() => {
     const group = markersGroupRef.current;
-    if (!group) return;
+    if (group) {
+      group.clearLayers();
+      for (const m of visibleMarkers) {
+        const isSelected = selectedMarker?.id === m.id;
+        const isClassified = m.min_rank_order > 0;
+        const svgIcon = getMarkerSvgMarkup(m.category, isSelected ? 15 : 13);
 
-    group.clearLayers();
-
-    for (const m of visibleMarkers) {
-      const isSelected = selectedMarker?.id === m.id;
-      const isClassified = m.min_rank_order > 0;
-      const svgIcon = getMarkerSvgMarkup(m.category, isSelected ? 15 : 13);
-
-      const icon = L.divIcon({
-        className: 'knr-custom-marker',
-        html: `
-          <div style="
-            display:flex;
-            flex-direction:column;
-            align-items:center;
-            transform:translate(-50%,-50%);
-            cursor:pointer;
-          ">
+        const icon = L.divIcon({
+          className: 'knr-custom-marker',
+          html: `
             <div style="
-              width:${isSelected ? '32px' : '28px'};
-              height:${isSelected ? '32px' : '28px'};
-              border-radius:9999px;
-              background:${isSelected ? '#ffffff' : '#111114'};
-              border:1.5px solid ${isSelected ? '#ffffff' : 'rgba(255,255,255,0.7)'};
-              box-shadow:0 0 ${isSelected ? '18px rgba(255,255,255,0.55)' : '10px rgba(0,0,0,0.85)'};
-              color:${isSelected ? '#070708' : '#ffffff'};
               display:flex;
+              flex-direction:column;
               align-items:center;
-              justify-content:center;
-            ">${svgIcon}</div>
-            <div style="
-              margin-top:4px;
-              padding:2px 8px;
-              border-radius:9999px;
-              background:rgba(10,10,12,0.92);
-              border:1px solid ${isSelected ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.14)'};
-              color:#fafafa;
-              font-size:10px;
-              font-family:monospace;
-              white-space:nowrap;
-              max-width:155px;
-              overflow:hidden;
-              text-overflow:ellipsis;
-            ">${isClassified ? '• ' : ''}${escapeHtml(m.title)}</div>
-          </div>
-        `,
-        iconSize: [0, 0],
-      });
+              transform:translate(-50%,-50%);
+              cursor:pointer;
+            ">
+              <div style="
+                width:${isSelected ? '32px' : '28px'};
+                height:${isSelected ? '32px' : '28px'};
+                border-radius:9999px;
+                background:${isSelected ? '#ffffff' : '#111114'};
+                border:1.5px solid ${isSelected ? '#ffffff' : 'rgba(255,255,255,0.7)'};
+                box-shadow:0 0 ${isSelected ? '18px rgba(255,255,255,0.55)' : '10px rgba(0,0,0,0.85)'};
+                color:${isSelected ? '#070708' : '#ffffff'};
+                display:flex;
+                align-items:center;
+                justify-content:center;
+              ">${svgIcon}</div>
+              <div style="
+                margin-top:4px;
+                padding:2px 8px;
+                border-radius:9999px;
+                background:rgba(10,10,12,0.92);
+                border:1px solid ${isSelected ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.14)'};
+                color:#fafafa;
+                font-size:10px;
+                font-family:monospace;
+                white-space:nowrap;
+                max-width:155px;
+                overflow:hidden;
+                text-overflow:ellipsis;
+              ">${isClassified ? '🔒 ' : ''}${escapeHtml(m.title)}</div>
+            </div>
+          `,
+          iconSize: [0, 0],
+        });
 
-      const leafletMarker = L.marker(mcToLatLng(m.coord_x, m.coord_z), { icon });
-      leafletMarker.on('click', () => {
-        setSelectedMarker(m);
-      });
-      leafletMarker.addTo(group);
+        const leafletMarker = L.marker(mcToLatLng(m.coord_x, m.coord_z), { icon });
+        leafletMarker.on('click', () => {
+          setSelectedMarker(m);
+        });
+        leafletMarker.addTo(group);
+      }
     }
-    // Render temporary timed pings with live countdown
+
     const pingGroup = pingsGroupRef.current;
     if (pingGroup) {
       pingGroup.clearLayers();
-      for (const p of tempPings) {
-        const secLeft = Math.max(0, Math.ceil((p.expiresAt - nowTick) / 1000));
+      for (const { marker: p, meta } of activePings) {
+        const secLeft = Math.max(0, Math.ceil((meta.expiresAt - nowTick) / 1000));
         if (secLeft <= 0) continue;
         const mins = Math.floor(secLeft / 60);
         const secs = String(secLeft % 60).padStart(2, '0');
@@ -439,7 +494,7 @@ export function TacticalMap({
                 color:rgba(255,255,255,0.75);
                 text-shadow:0 1px 4px #000;
                 white-space:nowrap;
-              ">${escapeHtml(p.author)} (${p.coord_x}, ${p.coord_z})</div>
+              ">${escapeHtml(meta.author)} (${p.coord_x}, ${p.coord_z})</div>
             </div>
           `,
           iconSize: [0, 0],
@@ -450,45 +505,62 @@ export function TacticalMap({
         );
       }
     }
-  }, [visibleMarkers, selectedMarker, tempPings, nowTick]);
+  }, [visibleMarkers, selectedMarker, activePings, nowTick]);
 
-  function sendTempPing(title: string) {
-    if (!pingMenu || !title.trim()) return;
-    const ping: TempPing = {
-      id: `ping-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      title: title.trim(),
-      coord_x: pingMenu.mcX,
-      coord_z: pingMenu.mcZ,
-      author: profile?.minecraft_nick ?? 'Боец',
-      expiresAt: Date.now() + pingDuration * 1000,
-    };
-    setNowTick(Date.now());
-    setTempPings((prev) => [...prev, ping]);
+  // 6. Focus marker if opened via ?marker=ID (pan cleanly without over-zooming!)
+  const focusedOnceRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusMarkerId || !mapRef.current || focusedOnceRef.current === focusMarkerId) return;
+    const target = permanentMarkers.find((m) => m.id === focusMarkerId);
+    if (target) {
+      focusedOnceRef.current = focusMarkerId;
+      setSelectedMarker(target);
+      mapRef.current.panTo(mcToLatLng(target.coord_x, target.coord_z), { animate: true });
+    }
+  }, [focusMarkerId, permanentMarkers]);
+
+  async function sendTempPing(title: string) {
+    if (!pingMenu || !activeLayer || !title.trim()) return;
+    setPingError(null);
+
+    const expiresAt = Date.now() + pingDuration * 1000;
+    const author = profile?.minecraft_nick ?? 'Боец';
+    const supabase = createClient();
+
+    const { data, error } = await supabase
+      .from('map_markers')
+      .insert({
+        layer_id: activeLayer.id,
+        title: title.trim(),
+        category: 'other',
+        coord_x: pingMenu.mcX,
+        coord_y: 64,
+        coord_z: pingMenu.mcZ,
+        description: encodePingDescription(expiresAt, author),
+        min_rank_order: 0,
+        created_by: profile?.id ?? null,
+        updated_at: new Date().toISOString(),
+      })
+      .select('*')
+      .single();
+
+    if (error) {
+      setPingError(`Нет прав или ошибка БД: ${error.message}`);
+      return;
+    }
+
+    if (data) {
+      setNowTick(Date.now());
+      setAllMarkers((prev) =>
+        prev.some((m) => m.id === (data as MapMarker).id)
+          ? prev
+          : [data as MapMarker, ...prev]
+      );
+    }
+
     setPingMenu(null);
     setCustomPingText('');
-
-    if (channelRef.current) {
-      void channelRef.current.send({
-        type: 'broadcast',
-        event: 'temp_ping',
-        payload: ping,
-      });
-    }
   }
-
-  useEffect(() => {
-    if (!focusMarkerId || !mapRef.current) return;
-    const target = markers.find((m) => m.id === focusMarkerId);
-    if (target) {
-      setActiveLayerId(target.layer_id);
-      setSelectedMarker(target);
-      setTimeout(() => {
-        mapRef.current?.flyTo(mcToLatLng(target.coord_x, target.coord_z), 1, {
-          duration: 0.7,
-        });
-      }, 150);
-    }
-  }, [focusMarkerId, markers]);
 
   function openNewMarkerModal() {
     setEditingMarkerId(null);
@@ -535,31 +607,6 @@ export function TacticalMap({
         updated_at: new Date().toISOString(),
       };
 
-      if (!isSupabaseConfigured()) {
-        if (editingMarkerId) {
-          setMarkers((prev) =>
-            prev.map((m) => (m.id === editingMarkerId ? { ...m, ...payload } : m))
-          );
-          setSelectedMarker((cur) =>
-            cur?.id === editingMarkerId ? { ...cur, ...payload } : cur
-          );
-        } else {
-          const demoCreated: MapMarker = {
-            ...payload,
-            id: `demo-${Date.now()}`,
-            created_by: profile?.id ?? null,
-            created_at: new Date().toISOString(),
-          };
-          setMarkers((prev) => [demoCreated, ...prev]);
-          setSelectedMarker(demoCreated);
-          mapRef.current?.flyTo(mcToLatLng(demoCreated.coord_x, demoCreated.coord_z), 0.5, {
-            duration: 0.6,
-          });
-        }
-        setEditorOpen(false);
-        return;
-      }
-
       const supabase = createClient();
 
       if (editingMarkerId) {
@@ -576,7 +623,7 @@ export function TacticalMap({
         }
         if (data) {
           const updated = data as MapMarker;
-          setMarkers((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+          setAllMarkers((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
           setSelectedMarker(updated);
         }
       } else {
@@ -595,17 +642,19 @@ export function TacticalMap({
         }
         if (data) {
           const created = data as MapMarker;
-          setMarkers((prev) =>
+          setAllMarkers((prev) =>
             prev.some((m) => m.id === created.id) ? prev : [created, ...prev]
           );
           setSelectedMarker(created);
-          mapRef.current?.flyTo(mcToLatLng(created.coord_x, created.coord_z), 0.5, {
-            duration: 0.6,
+          // Pan gently to the new marker WITHOUT over-zooming into empty void!
+          mapRef.current?.panTo(mcToLatLng(created.coord_x, created.coord_z), {
+            animate: true,
           });
         }
       }
 
       setEditorOpen(false);
+      router.refresh();
     } finally {
       setSavingMarker(false);
     }
@@ -622,8 +671,9 @@ export function TacticalMap({
     const supabase = createClient();
     const { error } = await supabase.from('map_markers').delete().eq('id', m.id);
     if (!error) {
-      setMarkers((prev) => prev.filter((item) => item.id !== m.id));
+      setAllMarkers((prev) => prev.filter((item) => item.id !== m.id));
       if (selectedMarker?.id === m.id) setSelectedMarker(null);
+      router.refresh();
     }
   }
 
@@ -636,17 +686,17 @@ export function TacticalMap({
     setTimeout(() => setCopiedId(null), 1600);
   }
 
-  function flyToMarker(m: MapMarker) {
+  function panToMarker(m: MapMarker) {
     setSelectedMarker(m);
-    mapRef.current?.flyTo(mcToLatLng(m.coord_x, m.coord_z), 1, { duration: 0.6 });
+    mapRef.current?.panTo(mcToLatLng(m.coord_x, m.coord_z), { animate: true });
   }
 
   const canModifySelected =
     selectedMarker && (canModerateAll || selectedMarker.created_by === profile?.id);
 
   return (
-    <div className="flex flex-col lg:flex-row flex-1 h-[calc(100vh-6rem)] w-full overflow-hidden">
-      {/* Left Minimal Monochrome Panel */}
+    <div className="flex flex-col lg:flex-row flex-1 h-[calc(100vh-4.6rem)] w-full overflow-hidden">
+      {/* Left Panel */}
       <div className="w-full lg:w-80 xl:w-96 bg-[#0a0a0c] border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col shrink-0 max-h-[42vh] lg:max-h-none">
         <div className="p-4 border-b border-white/[0.08] space-y-3">
           <div className="flex items-center justify-between">
@@ -710,7 +760,7 @@ export function TacticalMap({
         <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
           {visibleMarkers.length === 0 ? (
             <div className="text-center text-xs font-mono text-neutral-600 py-8">
-              В этом измерении меток нет.
+              Меток пока нет.
             </div>
           ) : (
             visibleMarkers.map((m) => {
@@ -720,7 +770,7 @@ export function TacticalMap({
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => flyToMarker(m)}
+                  onClick={() => panToMarker(m)}
                   className={`w-full text-left p-3 rounded-xl border transition-colors cursor-pointer ${
                     isSelected
                       ? 'bg-white/[0.08] border-white/35'
@@ -792,10 +842,13 @@ export function TacticalMap({
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400">
-                  <MarkerCategoryIcon category={selectedMarker.category} className="w-3.5 h-3.5 text-white" />
+                  <MarkerCategoryIcon
+                    category={selectedMarker.category}
+                    className="w-3.5 h-3.5 text-white"
+                  />
                   <span>{MARKER_CATEGORY_META[selectedMarker.category]?.label}</span>
                   {selectedMarker.min_rank_order > 0
-                    ? ` • Допуск ${selectedMarker.min_rank_order}+`
+                    ? ` • Секретная (${selectedMarker.min_rank_order}+)`
                     : ''}
                 </div>
                 <h3 className="text-base font-medium text-white mt-0.5">
@@ -906,7 +959,7 @@ export function TacticalMap({
                 required
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
-                placeholder="Точка БЗ / Понтонная переправа"
+                placeholder="Штаб, база, позиция ПВО..."
                 className="tactical-input w-full"
               />
             </div>
@@ -927,19 +980,19 @@ export function TacticalMap({
               </div>
               <div className="min-w-0">
                 <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                  Уровень допуска
+                  Видимость (Секретность)
                 </label>
                 <CustomSelect
                   value={formMinRank}
                   onChange={setFormMinRank}
                   options={[
-                    { value: '0', label: 'Все бойцы КНР' },
+                    { value: '0', label: 'Обычная (видят все)' },
                     ...ranks
                       .filter((r) => r.rank_order <= myRankOrder)
                       .map((r) => ({
                         value: String(r.rank_order),
-                        label: `От «${r.name}»`,
-                        sublabel: `ранг ${r.rank_order}+`,
+                        label: `Секретная: ${r.name}+`,
+                        sublabel: `ранг ${r.rank_order}+ или право «Секретные метки»`,
                       })),
                   ]}
                 />
@@ -1016,7 +1069,8 @@ export function TacticalMap({
           </form>
         </div>
       )}
-      {/* Right-Click Quick Temporary Ping Menu */}
+
+      {/* Right-Click Quick Temporary Ping Menu (saved to DB so everyone sees it & survives tab switches!) */}
       {pingMenu && (
         <div
           style={{
@@ -1045,10 +1099,16 @@ export function TacticalMap({
             </button>
           </div>
 
+          {pingError && (
+            <div className="p-2 rounded-lg bg-white/[0.06] border border-white/20 text-[11px] text-white">
+              {pingError}
+            </div>
+          )}
+
           {/* Duration Pills */}
           <div className="space-y-1">
             <div className="text-[10px] font-mono uppercase text-neutral-500">
-              Длительность
+              Длительность (видят все)
             </div>
             <div className="grid grid-cols-5 gap-1">
               {PING_DURATIONS.map((d) => {
@@ -1077,7 +1137,7 @@ export function TacticalMap({
               <button
                 key={preset}
                 type="button"
-                onClick={() => sendTempPing(preset)}
+                onClick={() => void sendTempPing(preset)}
                 className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white hover:text-black border border-white/[0.09] text-left text-xs text-neutral-200 transition-colors truncate cursor-pointer"
               >
                 {preset}
@@ -1089,7 +1149,7 @@ export function TacticalMap({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              sendTempPing(customPingText);
+              void sendTempPing(customPingText);
             }}
             className="flex gap-1.5 pt-1 border-t border-white/[0.08]"
           >

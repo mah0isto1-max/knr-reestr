@@ -44,6 +44,7 @@ export default async function DashboardHomePage() {
     supabase
       .from('map_markers')
       .select('id, title, category, coord_x, coord_y, coord_z, description, updated_at')
+      .not('description', 'like', '[[PING:%')
       .order('updated_at', { ascending: false })
       .limit(8),
     supabase

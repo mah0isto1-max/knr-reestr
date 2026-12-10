@@ -6,6 +6,7 @@ export const DEFAULT_PERMISSIONS: RankPermissions = {
   map_see_classified: false,
   map_manage_layers: false,
   transport_manage: false,
+  transport_approve: false,
   personnel_promote: false,
   personnel_awards: false,
   manage_formations: false,
@@ -23,16 +24,20 @@ export const PERMISSION_LABELS: Record<PermissionKey, { label: string; hint: str
     hint: 'Редактирование и удаление любых меток на карте',
   },
   map_see_classified: {
-    label: 'Доступ к секретным меткам',
-    hint: 'Просмотр меток с повышенным уровнем допуска',
+    label: 'Секретные метки',
+    hint: 'Просмотр меток с повышенным уровнем допуска на карте',
   },
   map_manage_layers: {
-    label: 'Управление слоями карты',
-    hint: 'Загрузка подложек миров и калибровка координат X/Z',
+    label: 'Управление картой',
+    hint: 'Загрузка подложки мира и калибровка координат X/Z',
   },
   transport_manage: {
     label: 'Реестр транспорта',
-    hint: 'Добавление, испытания, допуск к БЗ и списание техники',
+    hint: 'Добавление, редактирование и удаление техники',
+  },
+  transport_approve: {
+    label: 'Заявки на транспорт',
+    hint: 'Одобрение и отклонение заявок бойцов на регистрацию техники',
   },
   personnel_promote: {
     label: 'Повышение / понижение',

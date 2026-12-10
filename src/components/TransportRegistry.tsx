@@ -11,8 +11,12 @@ import {
   Trash2,
   X,
   Upload,
+  Eye,
+  FilePlus2,
+  Check,
+  XCircle,
 } from 'lucide-react';
-import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/components/AuthProvider';
 import { hasPermission } from '@/lib/permissions';
 import { VEHICLE_STATUS_META, VEHICLE_TYPE_META } from '@/lib/constants';
@@ -25,6 +29,7 @@ import type {
   Formation,
   MapLayer,
   Vehicle,
+  VehicleApplication,
   VehicleStatus,
   VehicleType,
 } from '@/types/database';
@@ -36,6 +41,7 @@ const MapBasePickerModal = dynamic(
 
 interface TransportRegistryProps {
   initialVehicles: Vehicle[];
+  initialApplications: VehicleApplication[];
   profiles: PickablePlayer[];
   formations: Formation[];
   markers: PickableMarker[];
@@ -44,6 +50,7 @@ interface TransportRegistryProps {
 
 export function TransportRegistry({
   initialVehicles,
+  initialApplications,
   profiles,
   formations,
   markers,
@@ -51,15 +58,27 @@ export function TransportRegistry({
 }: TransportRegistryProps) {
   const { profile: actor } = useAuth();
   const canManage = hasPermission(actor, 'transport_manage');
+  const canApprove =
+    hasPermission(actor, 'transport_approve') || hasPermission(actor, 'transport_manage');
 
+  const [viewTab, setViewTab] = useState<'registry' | 'applications'>('registry');
   const [vehicles, setVehicles] = useState<Vehicle[]>(initialVehicles);
+  const [applications, setApplications] =
+    useState<VehicleApplication[]>(initialApplications);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [notice, setNotice] = useState<string | null>(null);
 
-  const [editorOpen, setEditorOpen] = useState(false);
+  // Detail viewer modal (available to ANY KNR member)
+  const [viewingVehicle, setViewingVehicle] = useState<Vehicle | null>(null);
+
+  // Create/Edit vehicle or Submit Application modal
+  const [editorMode, setEditorMode] = useState<'vehicle' | 'application' | null>(null);
   const [mapPickerOpen, setMapPickerOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<VehicleApplication | null>(null);
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [hullNumber, setHullNumber] = useState('');
   const [name, setName] = useState('');
@@ -77,6 +96,11 @@ export function TransportRegistry({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const pendingCount = useMemo(
+    () => applications.filter((a) => a.status === 'pending').length,
+    [applications]
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return vehicles.filter((v) => {
@@ -84,14 +108,19 @@ export function TransportRegistry({
       if (statusFilter !== 'all' && v.status !== statusFilter) return false;
       if (q) {
         const hay =
-          `${v.hull_number} ${v.name} ${v.role_bz} ${v.trial_notes} ${v.assigned_profile?.minecraft_nick ?? ''} ${v.crew_formation?.name ?? ''}`.toLowerCase();
+          `${v.hull_number} ${v.name} ${v.role_bz} ${v.trial_notes} ${v.notes} ${v.assigned_profile?.minecraft_nick ?? ''} ${v.crew_formation?.name ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
   }, [vehicles, search, typeFilter, statusFilter]);
 
-  function openCreateModal() {
+  function flashNotice(text: string) {
+    setNotice(text);
+    setTimeout(() => setNotice(null), 4000);
+  }
+
+  function resetForm() {
     setEditingId(null);
     setHullNumber('');
     setName('');
@@ -106,7 +135,16 @@ export function TransportRegistry({
     setImageUrl('');
     setNotes('');
     setError(null);
-    setEditorOpen(true);
+  }
+
+  function openCreateVehicleModal() {
+    resetForm();
+    setEditorMode('vehicle');
+  }
+
+  function openApplicationModal() {
+    resetForm();
+    setEditorMode('application');
   }
 
   function openEditModal(v: Vehicle) {
@@ -124,16 +162,12 @@ export function TransportRegistry({
     setImageUrl(v.image_url || '');
     setNotes(v.notes || '');
     setError(null);
-    setEditorOpen(true);
+    setEditorMode('vehicle');
   }
 
   async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!isSupabaseConfigured()) {
-      setImageUrl(URL.createObjectURL(file));
-      return;
-    }
     setUploading(true);
     setError(null);
 
@@ -164,6 +198,52 @@ export function TransportRegistry({
     setError(null);
 
     try {
+      const supabase = createClient();
+
+      if (editorMode === 'application') {
+        const { data, error: appErr } = await supabase
+          .from('vehicle_applications')
+          .insert({
+            hull_number: hullNumber.trim().toUpperCase(),
+            name: name.trim(),
+            type,
+            role_bz: roleBz.trim(),
+            description: trialNotes.trim(),
+            notes: notes.trim(),
+            image_url: imageUrl.trim(),
+            crew_formation_id: crewFormationId || null,
+            home_marker_id: homeMarkerId || null,
+            submitted_by: actor?.id ?? null,
+            status: 'pending',
+          })
+          .select(
+            `
+              *,
+              submitter:profiles!vehicle_applications_submitted_by_fkey(id, minecraft_nick, callsign),
+              reviewer:profiles!vehicle_applications_reviewed_by_fkey(id, minecraft_nick, callsign),
+              crew_formation:formations(*),
+              home_marker:map_markers(id, title, coord_x, coord_y, coord_z, layer_id)
+            `
+          )
+          .single();
+
+        if (appErr) {
+          setError(
+            appErr.message.includes('vehicle_applications')
+              ? 'Таблица заявок ещё не создана в Supabase — выполните supabase/migration_applications.sql.'
+              : appErr.message
+          );
+          return;
+        }
+        if (data) {
+          setApplications((prev) => [data as VehicleApplication, ...prev]);
+        }
+        setEditorMode(null);
+        setViewTab('applications');
+        flashNotice('Заявка на регистрацию техники отправлена на рассмотрение.');
+        return;
+      }
+
       const payload = {
         hull_number: hullNumber.trim().toUpperCase(),
         name: name.trim(),
@@ -180,36 +260,6 @@ export function TransportRegistry({
         updated_at: new Date().toISOString(),
       };
 
-      if (!isSupabaseConfigured()) {
-        const hydrated: Vehicle = {
-          ...payload,
-          id: editingId ?? `demo-veh-${Date.now()}`,
-          created_at: new Date().toISOString(),
-          engineer: (() => {
-            const found = profiles.find((p) => p.id === engineerId);
-            return found
-              ? { id: found.id, minecraft_nick: found.minecraft_nick, callsign: found.callsign ?? '' }
-              : null;
-          })(),
-          assigned_profile: (() => {
-            const found = profiles.find((p) => p.id === assignedProfileId);
-            return found
-              ? { id: found.id, minecraft_nick: found.minecraft_nick, callsign: found.callsign ?? '' }
-              : null;
-          })(),
-          crew_formation: formations.find((f) => f.id === crewFormationId) ?? null,
-          home_marker: markers.find((m) => m.id === homeMarkerId) ?? null,
-        };
-        if (editingId) {
-          setVehicles((prev) => prev.map((v) => (v.id === editingId ? hydrated : v)));
-        } else {
-          setVehicles((prev) => [hydrated, ...prev]);
-        }
-        setEditorOpen(false);
-        return;
-      }
-
-      const supabase = createClient();
       const selectQuery = `
         *,
         engineer:profiles!vehicles_engineer_id_fkey(id, minecraft_nick, callsign),
@@ -251,14 +301,114 @@ export function TransportRegistry({
         }
       }
 
-      setEditorOpen(false);
+      setEditorMode(null);
     } finally {
       setSaving(false);
     }
   }
 
-  function handleDelete(v: Vehicle) {
-    setDeleteTarget(v);
+  async function handleApproveApplication(app: VehicleApplication) {
+    const supabase = createClient();
+
+    // 1. Create vehicle in registry
+    const { data: createdVehicle, error: vehErr } = await supabase
+      .from('vehicles')
+      .insert({
+        hull_number: app.hull_number,
+        name: app.name,
+        type: app.type,
+        role_bz: app.role_bz || '',
+        status: 'operational',
+        trial_notes: app.description || '',
+        notes: app.notes || '',
+        image_url: app.image_url || '',
+        assigned_profile_id: app.submitted_by || null,
+        crew_formation_id: app.crew_formation_id || null,
+        home_marker_id: app.home_marker_id || null,
+        updated_at: new Date().toISOString(),
+      })
+      .select(
+        `
+          *,
+          engineer:profiles!vehicles_engineer_id_fkey(id, minecraft_nick, callsign),
+          assigned_profile:profiles!vehicles_assigned_profile_id_fkey(id, minecraft_nick, callsign),
+          crew_formation:formations(*),
+          home_marker:map_markers(id, title, coord_x, coord_y, coord_z, layer_id)
+        `
+      )
+      .single();
+
+    if (vehErr) {
+      flashNotice(`Не удалось зарегистрировать технику: ${vehErr.message}`);
+      return;
+    }
+
+    // 2. Mark application approved
+    const { error: updErr } = await supabase
+      .from('vehicle_applications')
+      .update({
+        status: 'approved',
+        reviewed_by: actor?.id ?? null,
+        review_comment: 'Одобрено и внесено в реестр',
+      })
+      .eq('id', app.id);
+
+    if (!updErr) {
+      if (createdVehicle) {
+        setVehicles((prev) => [createdVehicle as Vehicle, ...prev]);
+      }
+      setApplications((prev) =>
+        prev.map((a) =>
+          a.id === app.id
+            ? {
+                ...a,
+                status: 'approved',
+                reviewed_by: actor?.id ?? null,
+                reviewer: actor
+                  ? { id: actor.id, minecraft_nick: actor.minecraft_nick, callsign: actor.callsign }
+                  : null,
+                review_comment: 'Одобрено и внесено в реестр',
+              }
+            : a
+        )
+      );
+      flashNotice(`Заявка «${app.hull_number} ${app.name}» одобрена и добавлена в реестр.`);
+    }
+  }
+
+  async function confirmRejectApplication(reason?: string) {
+    if (!rejectTarget) return;
+    const app = rejectTarget;
+    setRejectTarget(null);
+
+    const supabase = createClient();
+    const { error: updErr } = await supabase
+      .from('vehicle_applications')
+      .update({
+        status: 'rejected',
+        reviewed_by: actor?.id ?? null,
+        review_comment: (reason || '').trim() || 'Отклонено командованием',
+      })
+      .eq('id', app.id);
+
+    if (!updErr) {
+      setApplications((prev) =>
+        prev.map((a) =>
+          a.id === app.id
+            ? {
+                ...a,
+                status: 'rejected',
+                reviewed_by: actor?.id ?? null,
+                reviewer: actor
+                  ? { id: actor.id, minecraft_nick: actor.minecraft_nick, callsign: actor.callsign }
+                  : null,
+                review_comment: (reason || '').trim() || 'Отклонено командованием',
+              }
+            : a
+        )
+      );
+      flashNotice(`Заявка «${app.hull_number}» отклонена.`);
+    }
   }
 
   async function confirmDeleteVehicle() {
@@ -274,222 +424,497 @@ export function TransportRegistry({
 
   return (
     <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-10 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1.5">
           <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-neutral-500">
-            Учёт вооружения и допуск к БЗ
+            Учёт вооружения и регистрация техники
           </div>
           <h1 className="text-3xl sm:text-4xl font-medium tracking-[-0.03em] text-white">
             Реестр транспорта
           </h1>
         </div>
-        {canManage && (
+
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={openCreateModal}
-            className="btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-xs tracking-wide cursor-pointer"
+            onClick={openApplicationModal}
+            className="btn-secondary inline-flex items-center gap-2 px-4 py-2.5 text-xs tracking-wide cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" /> Добавить технику
+            <FilePlus2 className="w-3.5 h-3.5" /> Подать заявку
           </button>
-        )}
+
+          {canManage && (
+            <button
+              type="button"
+              onClick={openCreateVehicleModal}
+              className="btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-xs tracking-wide cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Добавить технику
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Filters */}
-      <div className="panel p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="relative">
-          <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Борт, модель, экипаж, задача..."
-            className="tactical-input w-full pl-9"
-          />
-        </div>
-
-        <CustomSelect
-          value={typeFilter}
-          onChange={setTypeFilter}
-          options={[
-            { value: 'all', label: 'Все типы техники' },
-            ...(Object.keys(VEHICLE_TYPE_META) as VehicleType[]).map((t) => ({
-              value: t,
-              label: VEHICLE_TYPE_META[t].label,
-            })),
-          ]}
-        />
-
-        <CustomSelect
-          value={statusFilter}
-          onChange={setStatusFilter}
-          options={[
-            { value: 'all', label: 'Любой статус допуска' },
-            ...(Object.keys(VEHICLE_STATUS_META) as VehicleStatus[]).map((s) => ({
-              value: s,
-              label: VEHICLE_STATUS_META[s].label,
-            })),
-          ]}
-        />
-      </div>
-
-      {/* Cards Grid */}
-      {filtered.length === 0 ? (
-        <div className="panel p-14 text-center text-xs font-mono text-neutral-500">
-          Техника по заданным фильтрам не найдена.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {filtered.map((v) => {
-            const st = VEHICLE_STATUS_META[v.status] ?? VEHICLE_STATUS_META.reserve;
-            const tp = VEHICLE_TYPE_META[v.type] ?? VEHICLE_TYPE_META.ground;
-            const isOperational = v.status === 'operational';
-            const isDefect = v.status === 'suspended_defect';
-
-            return (
-              <div
-                key={v.id}
-                className="panel overflow-hidden flex flex-col hover:border-white/20 transition-colors"
-              >
-                <div className="h-44 bg-[#0a0a0c] border-b border-white/[0.08] relative flex items-center justify-center overflow-hidden mono-hatch-subtle">
-                  {v.image_url ? (
-                    <img
-                      src={v.image_url}
-                      alt={v.name}
-                      className="w-full h-full object-cover grayscale-[20%]"
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center text-neutral-500">
-                      <VehicleTypeIcon type={v.type} className="w-10 h-10 mb-1.5" />
-                      <span className="font-mono text-[10px] uppercase tracking-[0.16em]">
-                        {tp.code} • Нет снимка
-                      </span>
-                    </div>
-                  )}
-
-                  <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-black/80 border border-white/15 font-mono text-[11px] text-white backdrop-blur-xs">
-                    {v.hull_number}
-                  </span>
-
-                  <span
-                    className={`absolute top-3 right-3 px-2.5 py-0.5 rounded-full font-mono text-[10px] backdrop-blur-xs ${
-                      isOperational
-                        ? 'bg-white text-black font-semibold'
-                        : isDefect
-                        ? 'bg-black/90 text-white border border-white/40'
-                        : 'bg-black/75 text-neutral-300 border border-white/15'
-                    }`}
-                  >
-                    {st.label}
-                  </span>
-                </div>
-
-                <div className="p-5 flex-1 flex flex-col space-y-3.5">
-                  <div>
-                    <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500">
-                      {tp.code} {v.role_bz ? `• ${v.role_bz}` : ''}
-                    </div>
-                    <h3 className="text-base font-medium text-white mt-1 tracking-[-0.01em]">
-                      {v.name}
-                    </h3>
-                  </div>
-
-                  {v.trial_notes && (
-                    <div
-                      className={`p-3 rounded-xl text-xs leading-relaxed border ${
-                        isDefect
-                          ? 'bg-white/[0.06] border-white/25 text-white'
-                          : 'bg-white/[0.02] border-white/[0.08] text-neutral-300'
-                      }`}
-                    >
-                      <div className="font-mono text-[9px] uppercase tracking-[0.16em] text-neutral-500 mb-1">
-                        Описание
-                      </div>
-                      {v.trial_notes}
-                    </div>
-                  )}
-
-                  {v.notes && (
-                    <div className="p-3 rounded-xl text-xs leading-relaxed border bg-white/[0.015] border-white/[0.06] text-neutral-400">
-                      <div className="font-mono text-[9px] uppercase tracking-[0.16em] text-neutral-500 mb-1">
-                        Заметки
-                      </div>
-                      {v.notes}
-                    </div>
-                  )}
-
-                  <div className="space-y-1 text-xs font-mono text-neutral-400">
-                    {v.crew_formation && (
-                      <div className="text-neutral-200">Экипаж: {v.crew_formation.name}</div>
-                    )}
-                    {v.assigned_profile && (
-                      <div>
-                        Ответственный:{' '}
-                        <Link
-                          href={`/personnel/${v.assigned_profile.id}`}
-                          className="text-neutral-200 hover:text-white underline underline-offset-4 decoration-white/20"
-                        >
-                          {v.assigned_profile.minecraft_nick}
-                        </Link>
-                      </div>
-                    )}
-                    {v.engineer && (
-                      <div>
-                        Инженер:{' '}
-                        <Link
-                          href={`/personnel/${v.engineer.id}`}
-                          className="text-neutral-300 hover:text-white"
-                        >
-                          {v.engineer.minecraft_nick}
-                        </Link>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="mt-auto pt-3.5 border-t border-white/[0.07] flex items-center justify-between gap-2">
-                    {v.home_marker ? (
-                      <Link
-                        href={`/map?marker=${v.home_marker.id}`}
-                        className="inline-flex items-center gap-1.5 text-xs font-mono text-neutral-300 hover:text-white transition-colors truncate"
-                      >
-                        <MapPin className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">{v.home_marker.title}</span>
-                      </Link>
-                    ) : (
-                      <span className="text-[11px] font-mono text-neutral-600">
-                        База не привязана
-                      </span>
-                    )}
-
-                    {canManage && (
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(v)}
-                          className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-white hover:text-black text-neutral-300 transition-colors cursor-pointer"
-                          title="Редактировать"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(v)}
-                          className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-white hover:text-black text-neutral-400 transition-colors cursor-pointer"
-                          title="Удалить"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+      {notice && (
+        <div className="p-3.5 rounded-xl bg-white/[0.06] border border-white/20 text-xs font-mono text-white">
+          {notice}
         </div>
       )}
 
-      {/* Editor Modal */}
-      {editorOpen && (
+      {/* Registry / Applications Switcher */}
+      <div className="inline-flex gap-1 p-1 rounded-full bg-white/[0.04] border border-white/[0.08]">
+        <button
+          type="button"
+          onClick={() => setViewTab('registry')}
+          className={`px-4 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+            viewTab === 'registry' ? 'bg-white text-black' : 'text-neutral-400 hover:text-white'
+          }`}
+        >
+          Реестр ({vehicles.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewTab('applications')}
+          className={`px-4 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
+            viewTab === 'applications'
+              ? 'bg-white text-black'
+              : 'text-neutral-400 hover:text-white'
+          }`}
+        >
+          <span>Заявки</span>
+          {pendingCount > 0 && (
+            <span
+              className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                viewTab === 'applications'
+                  ? 'bg-black text-white'
+                  : 'bg-white text-black font-semibold'
+              }`}
+            >
+              {pendingCount}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {viewTab === 'registry' ? (
+        <>
+          {/* Filters */}
+          <div className="panel p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="relative">
+              <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Борт, модель, экипаж, задача..."
+                className="tactical-input w-full pl-9"
+              />
+            </div>
+
+            <CustomSelect
+              value={typeFilter}
+              onChange={setTypeFilter}
+              options={[
+                { value: 'all', label: 'Все типы техники' },
+                ...(Object.keys(VEHICLE_TYPE_META) as VehicleType[]).map((t) => ({
+                  value: t,
+                  label: VEHICLE_TYPE_META[t].label,
+                })),
+              ]}
+            />
+
+            <CustomSelect
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: 'all', label: 'Любой статус допуска' },
+                ...(Object.keys(VEHICLE_STATUS_META) as VehicleStatus[]).map((s) => ({
+                  value: s,
+                  label: VEHICLE_STATUS_META[s].label,
+                })),
+              ]}
+            />
+          </div>
+
+          {/* Cards Grid */}
+          {filtered.length === 0 ? (
+            <div className="panel p-14 text-center text-xs font-mono text-neutral-500">
+              Техника по заданным фильтрам не найдена.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+              {filtered.map((v) => {
+                const st = VEHICLE_STATUS_META[v.status] ?? VEHICLE_STATUS_META.reserve;
+                const tp = VEHICLE_TYPE_META[v.type] ?? VEHICLE_TYPE_META.ground;
+                const isOperational = v.status === 'operational';
+                const isDefect = v.status === 'suspended_defect';
+
+                return (
+                  <div
+                    key={v.id}
+                    className="panel overflow-hidden flex flex-col hover:border-white/20 transition-colors"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setViewingVehicle(v)}
+                      className="h-44 bg-[#0a0a0c] border-b border-white/[0.08] relative flex items-center justify-center overflow-hidden mono-hatch-subtle w-full cursor-pointer group"
+                    >
+                      {v.image_url ? (
+                        <img
+                          src={v.image_url}
+                          alt={v.name}
+                          className="w-full h-full object-cover grayscale-[15%] group-hover:scale-[1.02] transition-transform duration-300"
+                        />
+                      ) : (
+                        <div className="flex flex-col items-center text-neutral-500">
+                          <VehicleTypeIcon type={v.type} className="w-10 h-10 mb-1.5" />
+                          <span className="font-mono text-[10px] uppercase tracking-[0.16em]">
+                            {tp.code} • Нет снимка
+                          </span>
+                        </div>
+                      )}
+
+                      <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-black/80 border border-white/15 font-mono text-[11px] text-white backdrop-blur-xs">
+                        {v.hull_number}
+                      </span>
+
+                      <span
+                        className={`absolute top-3 right-3 px-2.5 py-0.5 rounded-full font-mono text-[10px] backdrop-blur-xs ${
+                          isOperational
+                            ? 'bg-white text-black font-semibold'
+                            : isDefect
+                            ? 'bg-black/90 text-white border border-white/40'
+                            : 'bg-black/75 text-neutral-300 border border-white/15'
+                        }`}
+                      >
+                        {st.label}
+                      </span>
+                    </button>
+
+                    <div className="p-5 flex-1 flex flex-col space-y-3.5">
+                      <div>
+                        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500">
+                          {tp.code} {v.role_bz ? `• ${v.role_bz}` : ''}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setViewingVehicle(v)}
+                          className="text-left text-base font-medium text-white hover:text-neutral-200 mt-1 tracking-[-0.01em] cursor-pointer"
+                        >
+                          {v.name}
+                        </button>
+                      </div>
+
+                      {v.trial_notes && (
+                        <div className="p-3 rounded-xl text-xs leading-relaxed border bg-white/[0.02] border-white/[0.08] text-neutral-300 line-clamp-3">
+                          <div className="font-mono text-[9px] uppercase tracking-[0.16em] text-neutral-500 mb-1">
+                            Описание
+                          </div>
+                          {v.trial_notes}
+                        </div>
+                      )}
+
+                      {v.notes && (
+                        <div className="p-3 rounded-xl text-xs leading-relaxed border bg-white/[0.015] border-white/[0.06] text-neutral-400 line-clamp-2">
+                          <div className="font-mono text-[9px] uppercase tracking-[0.16em] text-neutral-500 mb-1">
+                            Заметки
+                          </div>
+                          {v.notes}
+                        </div>
+                      )}
+
+                      <div className="mt-auto pt-3.5 border-t border-white/[0.07] flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setViewingVehicle(v)}
+                          className="inline-flex items-center gap-1.5 text-xs font-mono text-neutral-300 hover:text-white transition-colors cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" /> Подробнее
+                        </button>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {v.home_marker && (
+                            <Link
+                              href={`/map?marker=${v.home_marker.id}`}
+                              className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-white hover:text-black text-neutral-300 transition-colors"
+                              title={`База: ${v.home_marker.title}`}
+                            >
+                              <MapPin className="w-3.5 h-3.5" />
+                            </Link>
+                          )}
+                          {canManage && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(v)}
+                                className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-white hover:text-black text-neutral-300 transition-colors cursor-pointer"
+                                title="Редактировать"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(v)}
+                                className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-white hover:text-black text-neutral-400 transition-colors cursor-pointer"
+                                title="Удалить"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      ) : (
+        /* APPLICATIONS TAB */
+        <div className="space-y-4">
+          {applications.length === 0 ? (
+            <div className="panel p-14 text-center space-y-3">
+              <div className="text-xs font-mono text-neutral-500">
+                Заявок на регистрацию транспорта пока нет.
+              </div>
+              <button
+                type="button"
+                onClick={openApplicationModal}
+                className="btn-primary px-4 py-2 text-xs cursor-pointer"
+              >
+                Подать первую заявку
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {applications.map((app) => {
+                const tp = VEHICLE_TYPE_META[app.type] ?? VEHICLE_TYPE_META.ground;
+                const isPending = app.status === 'pending';
+                const isApproved = app.status === 'approved';
+
+                return (
+                  <div key={app.id} className="panel p-5 space-y-4 flex flex-col">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-10 h-10 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-white shrink-0">
+                          <VehicleTypeIcon type={app.type} className="w-5 h-5" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-mono text-neutral-400">
+                            {app.hull_number} · {tp.label}
+                          </div>
+                          <div className="text-base font-medium text-white truncate">
+                            {app.name}
+                          </div>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full font-mono text-[10px] shrink-0 ${
+                          isPending
+                            ? 'bg-white text-black font-semibold'
+                            : isApproved
+                            ? 'bg-white/[0.1] text-white border border-white/25'
+                            : 'bg-white/[0.04] text-neutral-500 border border-white/10'
+                        }`}
+                      >
+                        {isPending
+                          ? 'На рассмотрении'
+                          : isApproved
+                          ? 'Одобрена'
+                          : 'Отклонена'}
+                      </span>
+                    </div>
+
+                    {app.image_url && (
+                      <img
+                        src={app.image_url}
+                        alt={app.name}
+                        className="w-full h-40 object-cover rounded-xl border border-white/10"
+                      />
+                    )}
+
+                    <div className="space-y-2 text-xs">
+                      {app.role_bz && (
+                        <div className="font-mono text-neutral-400">
+                          Профиль БЗ: <span className="text-neutral-200">{app.role_bz}</span>
+                        </div>
+                      )}
+                      {app.description && (
+                        <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.08] text-neutral-300">
+                          <div className="text-[9px] font-mono uppercase text-neutral-500 mb-1">
+                            Описание
+                          </div>
+                          {app.description}
+                        </div>
+                      )}
+                      {app.notes && (
+                        <div className="p-3 rounded-xl bg-white/[0.015] border border-white/[0.06] text-neutral-400">
+                          <div className="text-[9px] font-mono uppercase text-neutral-500 mb-1">
+                            Заметки
+                          </div>
+                          {app.notes}
+                        </div>
+                      )}
+                      {app.review_comment && !isPending && (
+                        <div className="text-[11px] font-mono text-neutral-400">
+                          Решение ({app.reviewer?.minecraft_nick ?? 'ОГ'}): {app.review_comment}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mt-auto pt-3 border-t border-white/[0.07] flex items-center justify-between gap-2">
+                      <div className="text-[11px] font-mono text-neutral-500">
+                        Подал: {app.submitter?.minecraft_nick ?? 'Боец'} •{' '}
+                        {new Date(app.created_at).toLocaleDateString('ru-RU')}
+                      </div>
+
+                      {isPending && canApprove && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setRejectTarget(app)}
+                            className="btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <XCircle className="w-3.5 h-3.5" /> Отклонить
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleApproveApplication(app)}
+                            className="btn-primary px-3.5 py-1.5 text-xs inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Check className="w-3.5 h-3.5" /> Одобрить
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* VEHICLE DETAILS VIEWER MODAL (open to ALL players) */}
+      {viewingVehicle && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setViewingVehicle(null);
+          }}
+        >
+          <div className="panel-elevated w-full max-w-2xl overflow-hidden my-8">
+            <div className="h-56 bg-[#0a0a0c] border-b border-white/[0.08] relative flex items-center justify-center mono-hatch-subtle">
+              {viewingVehicle.image_url ? (
+                <img
+                  src={viewingVehicle.image_url}
+                  alt={viewingVehicle.name}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <VehicleTypeIcon type={viewingVehicle.type} className="w-14 h-14 text-neutral-600" />
+              )}
+              <button
+                type="button"
+                onClick={() => setViewingVehicle(null)}
+                className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/80 border border-white/15 text-white flex items-center justify-center hover:bg-white hover:text-black transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              <span className="absolute bottom-3 left-4 px-3 py-1 rounded-full bg-black/85 border border-white/15 font-mono text-xs text-white">
+                {viewingVehicle.hull_number}
+              </span>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="text-xs font-mono text-neutral-400">
+                    {VEHICLE_TYPE_META[viewingVehicle.type]?.label}
+                    {viewingVehicle.role_bz ? ` · ${viewingVehicle.role_bz}` : ''}
+                  </div>
+                  <h2 className="text-2xl font-medium text-white mt-0.5">
+                    {viewingVehicle.name}
+                  </h2>
+                </div>
+                <span className="mono-pill text-white">
+                  {VEHICLE_STATUS_META[viewingVehicle.status]?.label}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
+                <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.07]">
+                  <div className="text-[10px] text-neutral-500 uppercase">Формирование</div>
+                  <div className="text-white mt-1">
+                    {viewingVehicle.crew_formation?.name || 'Не назначено'}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.07]">
+                  <div className="text-[10px] text-neutral-500 uppercase">Ответственный</div>
+                  <div className="text-white mt-1">
+                    {viewingVehicle.assigned_profile?.minecraft_nick || 'Не назначен'}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.07]">
+                  <div className="text-[10px] text-neutral-500 uppercase">Инженер</div>
+                  <div className="text-white mt-1">
+                    {viewingVehicle.engineer?.minecraft_nick || 'Не указан'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.08]">
+                  <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500 mb-1.5">
+                    Описание
+                  </div>
+                  <p className="text-sm text-neutral-200 whitespace-pre-wrap leading-relaxed">
+                    {viewingVehicle.trial_notes || 'Описание не заполнено.'}
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.08]">
+                  <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500 mb-1.5">
+                    Заметки
+                  </div>
+                  <p className="text-sm text-neutral-300 whitespace-pre-wrap leading-relaxed">
+                    {viewingVehicle.notes || 'Заметок пока нет.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-3 border-t border-white/[0.08]">
+                {viewingVehicle.home_marker ? (
+                  <Link
+                    href={`/map?marker=${viewingVehicle.home_marker.id}`}
+                    className="btn-secondary px-4 py-2 text-xs inline-flex items-center gap-1.5"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    База: {viewingVehicle.home_marker.title}
+                  </Link>
+                ) : (
+                  <span className="text-xs font-mono text-neutral-500">База не привязана</span>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setViewingVehicle(null)}
+                  className="btn-primary px-5 py-2 text-xs cursor-pointer"
+                >
+                  Закрыть
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CREATE/EDIT VEHICLE OR SUBMIT APPLICATION MODAL */}
+      {editorMode && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={handleSave}
@@ -497,11 +922,15 @@ export function TransportRegistry({
           >
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
               <h2 className="text-xs font-mono uppercase tracking-[0.16em] text-white">
-                {editingId ? 'Редактирование карточки техники' : 'Постановка техники на учёт'}
+                {editorMode === 'application'
+                  ? 'Заявка на регистрацию техники'
+                  : editingId
+                  ? 'Редактирование карточки техники'
+                  : 'Постановка техники на учёт'}
               </h2>
               <button
                 type="button"
-                onClick={() => setEditorOpen(false)}
+                onClick={() => setEditorMode(null)}
                 className="text-neutral-400 hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -557,20 +986,24 @@ export function TransportRegistry({
                   }))}
                 />
               </div>
-              <div className="min-w-0">
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                  Статус допуска к БЗ
-                </label>
-                <CustomSelect
-                  value={status}
-                  onChange={(v) => setStatus(v as VehicleStatus)}
-                  options={(Object.keys(VEHICLE_STATUS_META) as VehicleStatus[]).map((s) => ({
-                    value: s,
-                    label: VEHICLE_STATUS_META[s].label,
-                  }))}
-                />
-              </div>
-              <div className="min-w-0">
+
+              {editorMode === 'vehicle' && (
+                <div className="min-w-0">
+                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                    Статус допуска к БЗ
+                  </label>
+                  <CustomSelect
+                    value={status}
+                    onChange={(v) => setStatus(v as VehicleStatus)}
+                    options={(Object.keys(VEHICLE_STATUS_META) as VehicleStatus[]).map((s) => ({
+                      value: s,
+                      label: VEHICLE_STATUS_META[s].label,
+                    }))}
+                  />
+                </div>
+              )}
+
+              <div className={`min-w-0 ${editorMode === 'application' ? 'sm:col-span-2' : ''}`}>
                 <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
                   Профиль БЗ
                 </label>
@@ -603,28 +1036,34 @@ export function TransportRegistry({
                   ]}
                 />
               </div>
-              <div className="min-w-0">
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                  Ответственный
-                </label>
-                <PlayerPicker
-                  players={profiles}
-                  value={assignedProfileId}
-                  onChange={setAssignedProfileId}
-                  placeholder="Выберите ответственного"
-                />
-              </div>
-              <div className="min-w-0">
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                  Инженер
-                </label>
-                <PlayerPicker
-                  players={profiles}
-                  value={engineerId}
-                  onChange={setEngineerId}
-                  placeholder="Выберите инженера"
-                />
-              </div>
+
+              {editorMode === 'vehicle' && (
+                <>
+                  <div className="min-w-0">
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                      Ответственный
+                    </label>
+                    <PlayerPicker
+                      players={profiles}
+                      value={assignedProfileId}
+                      onChange={setAssignedProfileId}
+                      placeholder="Выберите ответственного"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                      Инженер
+                    </label>
+                    <PlayerPicker
+                      players={profiles}
+                      value={engineerId}
+                      onChange={setEngineerId}
+                      placeholder="Выберите инженера"
+                    />
+                  </div>
+                </>
+              )}
+
               <div className="min-w-0">
                 <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
                   Точка базирования на карте
@@ -729,7 +1168,7 @@ export function TransportRegistry({
             <div className="flex justify-end gap-2 pt-3 border-t border-white/[0.08]">
               <button
                 type="button"
-                onClick={() => setEditorOpen(false)}
+                onClick={() => setEditorMode(null)}
                 className="btn-secondary px-4 py-2 text-xs cursor-pointer"
               >
                 Отмена
@@ -739,12 +1178,17 @@ export function TransportRegistry({
                 disabled={saving || uploading}
                 className="btn-primary px-5 py-2 text-xs disabled:opacity-40 cursor-pointer"
               >
-                {saving ? 'Сохранение...' : 'Сохранить'}
+                {saving
+                  ? 'Отправка...'
+                  : editorMode === 'application'
+                  ? 'Отправить заявку'
+                  : 'Сохранить'}
               </button>
             </div>
           </form>
         </div>
       )}
+
       {mapPickerOpen && (
         <MapBasePickerModal
           layer={mapLayer}
@@ -766,6 +1210,20 @@ export function TransportRegistry({
         confirmLabel="Удалить"
         onConfirm={confirmDeleteVehicle}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(rejectTarget)}
+        title={
+          rejectTarget
+            ? `Отклонить заявку «${rejectTarget.hull_number} ${rejectTarget.name}»?`
+            : ''
+        }
+        description="Укажите причину отклонения (необязательно)."
+        confirmLabel="Отклонить"
+        inputMode={{ placeholder: 'Причина отклонения...', type: 'text', minLength: 0 }}
+        onConfirm={confirmRejectApplication}
+        onCancel={() => setRejectTarget(null)}
       />
     </div>
   );
