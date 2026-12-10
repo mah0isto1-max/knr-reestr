@@ -1,14 +1,14 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import type { MapLayer, MapMarker, Rank } from '@/types/database';
+import type { MapDrawing, MapLayer, MapMarker, Rank } from '@/types/database';
 
 const TacticalMapDynamic = dynamic(
   () => import('@/components/TacticalMap').then((mod) => mod.TacticalMap),
   {
     ssr: false,
     loading: () => (
-      <div className="h-[calc(100vh-3.5rem)] lg:h-screen flex items-center justify-center bg-[#070a0f] font-mono text-xs text-slate-400">
+      <div className="h-[calc(100vh-4.6rem)] flex items-center justify-center bg-[#070708] font-mono text-xs text-neutral-400">
         Загрузка тактической карты КНР...
       </div>
     ),
@@ -18,6 +18,7 @@ const TacticalMapDynamic = dynamic(
 export function MapClientWrapper(props: {
   initialLayers: MapLayer[];
   initialMarkers: MapMarker[];
+  initialDrawings: MapDrawing[];
   ranks: Rank[];
 }) {
   return <TacticalMapDynamic {...props} />;

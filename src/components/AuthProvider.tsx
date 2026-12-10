@@ -7,12 +7,14 @@ import type { Profile } from '@/types/database';
 interface AuthContextValue {
   profile: Profile | null;
   loading: boolean;
+  onlineUserIds: Set<string>;
   refreshProfile: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue>({
   profile: null,
   loading: true,
+  onlineUserIds: new Set(),
   refreshProfile: async () => {},
 });
 
@@ -25,6 +27,9 @@ export function AuthProvider({
 }) {
   const [profile, setProfile] = useState<Profile | null>(initialProfile);
   const [loading, setLoading] = useState(!initialProfile);
+  const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(() =>
+    initialProfile?.id ? new Set([initialProfile.id]) : new Set()
+  );
 
   // Sync whenever Server Component layout re-renders with updated rank/permissions
   useEffect(() => {
@@ -74,8 +79,49 @@ export function AuthProvider({
     return () => window.removeEventListener('focus', onFocus);
   }, [refreshProfile]);
 
+  // Global Supabase Realtime Presence: tracks who is currently online on the portal
+  const currentUserId = profile?.id;
+  const currentNick = profile?.minecraft_nick;
+
+  useEffect(() => {
+    if (!isSupabaseConfigured() || !currentUserId) return;
+    const supabase = createClient();
+    const channel = supabase.channel('knr-online-presence', {
+      config: {
+        presence: {
+          key: currentUserId,
+        },
+      },
+    });
+
+    const syncOnline = () => {
+      const state = channel.presenceState();
+      const ids = new Set<string>(Object.keys(state));
+      ids.add(currentUserId);
+      setOnlineUserIds(ids);
+    };
+
+    channel
+      .on('presence', { event: 'sync' }, syncOnline)
+      .on('presence', { event: 'join' }, syncOnline)
+      .on('presence', { event: 'leave' }, syncOnline)
+      .subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          await channel.track({
+            user_id: currentUserId,
+            minecraft_nick: currentNick ?? '',
+            online_at: new Date().toISOString(),
+          });
+        }
+      });
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [currentUserId, currentNick]);
+
   return (
-    <AuthContext.Provider value={{ profile, loading, refreshProfile }}>
+    <AuthContext.Provider value={{ profile, loading, onlineUserIds, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

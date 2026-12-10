@@ -6,6 +6,7 @@ import { Search, ArrowUpRight } from 'lucide-react';
 import type { Formation, PersonnelStatus, Profile, Rank } from '@/types/database';
 import { PERSONNEL_STATUS_META, getMinecraftAvatarUrl } from '@/lib/constants';
 import { CustomSelect } from '@/components/CustomSelect';
+import { useAuth } from '@/components/AuthProvider';
 
 interface PersonnelListProps {
   profiles: Profile[];
@@ -14,10 +15,17 @@ interface PersonnelListProps {
 }
 
 export function PersonnelList({ profiles, ranks, formations }: PersonnelListProps) {
+  const { onlineUserIds } = useAuth();
   const [search, setSearch] = useState('');
   const [rankFilter, setRankFilter] = useState<string>('all');
   const [formationFilter, setFormationFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [onlyOnline, setOnlyOnline] = useState(false);
+
+  const onlineCount = useMemo(
+    () => profiles.filter((p) => onlineUserIds.has(p.id)).length,
+    [profiles, onlineUserIds]
+  );
 
   const profileById = useMemo(() => {
     const map: Record<string, Profile> = {};
@@ -29,6 +37,7 @@ export function PersonnelList({ profiles, ranks, formations }: PersonnelListProp
     const q = search.trim().toLowerCase();
     return profiles
       .filter((p) => {
+        if (onlyOnline && !onlineUserIds.has(p.id)) return false;
         if (rankFilter !== 'all' && p.rank_id !== rankFilter) return false;
         if (formationFilter !== 'all' && p.formation_id !== formationFilter) return false;
         if (statusFilter !== 'all' && p.status !== statusFilter) return false;
@@ -45,7 +54,7 @@ export function PersonnelList({ profiles, ranks, formations }: PersonnelListProp
         if (rb !== ra) return rb - ra;
         return a.minecraft_nick.localeCompare(b.minecraft_nick);
       });
-  }, [profiles, search, rankFilter, formationFilter, statusFilter]);
+  }, [profiles, search, rankFilter, formationFilter, statusFilter, onlyOnline, onlineUserIds]);
 
   return (
     <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-10 space-y-6">
@@ -58,8 +67,28 @@ export function PersonnelList({ profiles, ranks, formations }: PersonnelListProp
             Реестр званий и состав
           </h1>
         </div>
-        <div className="mono-pill">
-          Показано {filtered.length} из {profiles.length}
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setOnlyOnline((v) => !v)}
+            className={`mono-pill cursor-pointer transition-colors ${
+              onlyOnline
+                ? '!bg-white !text-black !border-white font-semibold'
+                : 'hover:border-white/30'
+            }`}
+          >
+            <span
+              className={`w-2 h-2 rounded-full ${
+                onlyOnline
+                  ? 'bg-emerald-600'
+                  : 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+              }`}
+            />
+            Онлайн на сайте: {onlineCount}
+          </button>
+          <div className="mono-pill">
+            Показано {filtered.length} из {profiles.length}
+          </div>
         </div>
       </div>
 
@@ -145,6 +174,7 @@ export function PersonnelList({ profiles, ranks, formations }: PersonnelListProp
                   const st =
                     PERSONNEL_STATUS_META[p.status] ?? PERSONNEL_STATUS_META.active;
                   const commander = p.commander_id ? profileById[p.commander_id] : null;
+                  const isOnline = onlineUserIds.has(p.id);
 
                   return (
                     <tr
@@ -156,17 +186,32 @@ export function PersonnelList({ profiles, ranks, formations }: PersonnelListProp
                           href={`/personnel/${p.id}`}
                           className="flex items-center gap-3"
                         >
-                          <img
-                            src={getMinecraftAvatarUrl(p.minecraft_nick, 40)}
-                            alt={p.minecraft_nick}
-                            className="w-9 h-9 rounded-lg grayscale contrast-110 border border-white/15 shrink-0"
-                          />
+                          <div className="relative shrink-0">
+                            <img
+                              src={getMinecraftAvatarUrl(p.minecraft_nick, 40)}
+                              alt={p.minecraft_nick}
+                              className="w-9 h-9 rounded-lg grayscale contrast-110 border border-white/15"
+                            />
+                            <span
+                              title={isOnline ? 'Онлайн на сайте' : 'Не в сети'}
+                              className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#0e0e10] ${
+                                isOnline
+                                  ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                                  : 'bg-neutral-600'
+                              }`}
+                            />
+                          </div>
                           <div>
                             <div className="text-sm font-medium text-white flex items-center gap-2">
                               {p.minecraft_nick}
                               {p.is_superadmin && (
                                 <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-white text-black font-semibold">
                                   ОГ
+                                </span>
+                              )}
+                              {isOnline && (
+                                <span className="text-[10px] font-mono text-emerald-400">
+                                  • онлайн
                                 </span>
                               )}
                             </div>

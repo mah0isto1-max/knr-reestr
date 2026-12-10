@@ -44,7 +44,8 @@ export function PersonnelDossier({
   vehicles,
 }: PersonnelDossierProps) {
   const router = useRouter();
-  const { profile: actor } = useAuth();
+  const { profile: actor, onlineUserIds } = useAuth();
+  const isTargetOnline = onlineUserIds.has(target.id);
 
   const isSelf = actor?.id === target.id;
   const canPromote =
@@ -275,6 +276,16 @@ export function PersonnelDossier({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 mt-2.5">
+              <span className="mono-pill">
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    isTargetOnline
+                      ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                      : 'bg-neutral-600'
+                  }`}
+                />
+                {isTargetOnline ? 'Онлайн на сайте' : 'Не в сети'}
+              </span>
               <span className="mono-pill text-white">
                 {target.rank?.name || 'Без звания'} (ранг {target.rank?.rank_order ?? 0})
               </span>

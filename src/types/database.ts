@@ -119,6 +119,20 @@ export interface MapMarker {
   creator?: Pick<Profile, 'id' | 'minecraft_nick' | 'callsign'> | null;
 }
 
+export type DrawingKind = 'arrow' | 'line' | 'polygon' | 'circle';
+
+export interface MapDrawing {
+  id: string;
+  layer_id: string;
+  kind: DrawingKind;
+  label: string;
+  color: string;
+  dashed: boolean;
+  points: [number, number][];
+  created_by: string | null;
+  created_at: string;
+}
+
 export type VehicleType = 'ground' | 'air' | 'sea' | 'rail';
 export type VehicleStatus =
   | 'operational'

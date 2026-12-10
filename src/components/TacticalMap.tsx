@@ -13,6 +13,12 @@ import {
   Search,
   Lock,
   X,
+  MousePointer2,
+  MoveUpRight,
+  Spline,
+  Pentagon,
+  Circle as CircleIcon,
+  Undo2,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/components/AuthProvider';
@@ -21,13 +27,36 @@ import { MARKER_CATEGORY_META } from '@/lib/constants';
 import { MarkerCategoryIcon, getMarkerSvgMarkup } from '@/components/Icons';
 import { CustomSelect } from '@/components/CustomSelect';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import type { MapLayer, MapMarker, MarkerCategory, Rank } from '@/types/database';
+import type {
+  DrawingKind,
+  MapDrawing,
+  MapLayer,
+  MapMarker,
+  MarkerCategory,
+  Rank,
+} from '@/types/database';
 
 interface TacticalMapProps {
   initialLayers: MapLayer[];
   initialMarkers: MapMarker[];
+  initialDrawings: MapDrawing[];
   ranks: Rank[];
 }
+
+const DRAW_COLORS = [
+  { hex: '#ffffff', name: 'Белый' },
+  { hex: '#ef4444', name: 'Красный (враг / удар)' },
+  { hex: '#3b82f6', name: 'Синий (КНР / союзники)' },
+  { hex: '#f59e0b', name: 'Янтарный (БЗ)' },
+  { hex: '#22c55e', name: 'Зелёный (маршрут)' },
+];
+
+const DRAW_KIND_LABELS: Record<DrawingKind, string> = {
+  arrow: 'Стрелка наступления',
+  line: 'Линия / Фронт',
+  polygon: 'Зона / Граница',
+  circle: 'Радиус / Сектор',
+};
 
 interface ParsedPing {
   expiresAt: number;
@@ -78,6 +107,7 @@ function latLngToMc(lat: number, lng: number): { x: number; z: number } {
 export function TacticalMap({
   initialLayers,
   initialMarkers,
+  initialDrawings,
   ranks,
 }: TacticalMapProps) {
   const router = useRouter();
@@ -87,7 +117,18 @@ export function TacticalMap({
 
   const [layers, setLayers] = useState<MapLayer[]>(initialLayers);
   const [allMarkers, setAllMarkers] = useState<MapMarker[]>(initialMarkers);
+  const [drawings, setDrawings] = useState<MapDrawing[]>(initialDrawings);
   const activeLayer = layers[0] ?? null;
+
+  // Squad / Iron Nest Tactical Drawing State
+  const [drawTool, setDrawTool] = useState<'select' | DrawingKind>('select');
+  const [drawColor, setDrawColor] = useState<string>('#ffffff');
+  const [drawDashed, setDrawDashed] = useState<boolean>(false);
+  const [drawLabel, setDrawLabel] = useState<string>('');
+  const [draftPoints, setDraftPoints] = useState<[number, number][]>([]);
+  const [hoverPoint, setHoverPoint] = useState<[number, number] | null>(null);
+  const [selectedDrawing, setSelectedDrawing] = useState<MapDrawing | null>(null);
+  const [savingDrawing, setSavingDrawing] = useState(false);
 
   const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'live' | 'offline'>(
     'connecting'
@@ -130,8 +171,15 @@ export function TacticalMap({
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
   const markersGroupRef = useRef<L.LayerGroup | null>(null);
   const pingsGroupRef = useRef<L.LayerGroup | null>(null);
+  const drawingsGroupRef = useRef<L.LayerGroup | null>(null);
+  const draftGroupRef = useRef<L.LayerGroup | null>(null);
   const placingModeRef = useRef(placingMode);
   placingModeRef.current = placingMode;
+  const drawToolRef = useRef(drawTool);
+  drawToolRef.current = drawTool;
+  const draftPointsRef = useRef(draftPoints);
+  draftPointsRef.current = draftPoints;
+  const finishDrawingRef = useRef<((pts: [number, number][]) => Promise<void>) | null>(null);
   const cleanedIdsRef = useRef<Set<string>>(new Set());
 
   const canPlace =
@@ -176,16 +224,21 @@ export function TacticalMap({
     let cancelled = false;
 
     async function loadFresh() {
-      const [{ data: freshLayers }, { data: freshMarkers }] = await Promise.all([
-        supabase.from('map_layers').select('*').eq('dimension', 'overworld'),
-        supabase.from('map_markers').select('*').order('updated_at', { ascending: false }),
-      ]);
+      const [{ data: freshLayers }, { data: freshMarkers }, { data: freshDrawings }] =
+        await Promise.all([
+          supabase.from('map_layers').select('*').eq('dimension', 'overworld'),
+          supabase.from('map_markers').select('*').order('updated_at', { ascending: false }),
+          supabase.from('map_drawings').select('*').order('created_at', { ascending: true }),
+        ]);
       if (cancelled) return;
       if (freshLayers && freshLayers.length > 0) {
         setLayers(freshLayers as MapLayer[]);
       }
       if (freshMarkers) {
         setAllMarkers(freshMarkers as MapMarker[]);
+      }
+      if (freshDrawings) {
+        setDrawings(freshDrawings as MapDrawing[]);
       }
     }
 
@@ -222,6 +275,22 @@ export function TacticalMap({
         (payload) => {
           const updated = payload.new as MapLayer;
           setLayers((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'map_drawings' },
+        (payload) => {
+          if (payload.eventType === 'INSERT') {
+            const inc = payload.new as MapDrawing;
+            setDrawings((prev) =>
+              prev.some((d) => d.id === inc.id) ? prev : [...prev, inc]
+            );
+          } else if (payload.eventType === 'DELETE') {
+            const delId = (payload.old as { id: string }).id;
+            setDrawings((prev) => prev.filter((d) => d.id !== delId));
+            setSelectedDrawing((cur) => (cur?.id === delId ? null : cur));
+          }
         }
       )
       .subscribe((status) => {
@@ -283,15 +352,26 @@ export function TacticalMap({
     });
 
     layerGroupRef.current = L.layerGroup().addTo(map);
+    drawingsGroupRef.current = L.layerGroup().addTo(map);
+    draftGroupRef.current = L.layerGroup().addTo(map);
     markersGroupRef.current = L.layerGroup().addTo(map);
     pingsGroupRef.current = L.layerGroup().addTo(map);
 
     map.on('mousemove', (e: L.LeafletMouseEvent) => {
-      setCursorCoords(latLngToMc(e.latlng.lat, e.latlng.lng));
+      const mc = latLngToMc(e.latlng.lat, e.latlng.lng);
+      setCursorCoords(mc);
+      if (drawToolRef.current !== 'select' && draftPointsRef.current.length > 0) {
+        setHoverPoint([mc.x, mc.z]);
+      }
     });
 
     map.on('contextmenu', (e: L.LeafletMouseEvent) => {
       L.DomEvent.preventDefault(e.originalEvent);
+      if (drawToolRef.current !== 'select') {
+        setDraftPoints([]);
+        setHoverPoint(null);
+        return;
+      }
       const coords = latLngToMc(e.latlng.lat, e.latlng.lng);
       const menuW = 288;
       const menuH = 290;
@@ -304,8 +384,20 @@ export function TacticalMap({
 
     map.on('click', (e: L.LeafletMouseEvent) => {
       setPingMenu(null);
-      if (!placingModeRef.current) return;
       const coords = latLngToMc(e.latlng.lat, e.latlng.lng);
+
+      // Tactical drawing click handler
+      if (drawToolRef.current !== 'select') {
+        const nextPts: [number, number][] = [...draftPointsRef.current, [coords.x, coords.z]];
+        if (drawToolRef.current === 'circle' && nextPts.length === 2) {
+          void finishDrawingRef.current?.(nextPts);
+        } else {
+          setDraftPoints(nextPts);
+        }
+        return;
+      }
+
+      if (!placingModeRef.current) return;
       setEditingMarkerId(null);
       setFormTitle('');
       setFormCategory('base');
@@ -325,6 +417,8 @@ export function TacticalMap({
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;
+      drawingsGroupRef.current = null;
+      draftGroupRef.current = null;
       markersGroupRef.current = null;
       pingsGroupRef.current = null;
     };
@@ -506,6 +600,195 @@ export function TacticalMap({
       }
     }
   }, [visibleMarkers, selectedMarker, activePings, nowTick]);
+
+  // 5b. Render saved tactical drawings + live draft preview (Squad / Iron Nest style)
+  useEffect(() => {
+    const drawGroup = drawingsGroupRef.current;
+    if (drawGroup) {
+      drawGroup.clearLayers();
+      for (const d of drawings) {
+        if (activeLayer && d.layer_id !== activeLayer.id) continue;
+        if (!Array.isArray(d.points) || d.points.length < 2) continue;
+
+        const isSel = selectedDrawing?.id === d.id;
+        const latLngs = d.points.map(([x, z]) => mcToLatLng(x, z));
+        const commonOpts: L.PathOptions = {
+          color: d.color || '#ffffff',
+          weight: isSel ? 4 : 2.6,
+          opacity: isSel ? 1 : 0.88,
+          dashArray: d.dashed ? '10 8' : undefined,
+        };
+
+        const bindSelect = (layer: L.Layer) => {
+          layer.on('click', (ev) => {
+            L.DomEvent.stopPropagation(ev);
+            if (drawToolRef.current !== 'select') return;
+            setSelectedMarker(null);
+            setSelectedDrawing(d);
+          });
+        };
+
+        if (d.kind === 'circle') {
+          const [cx, cz] = d.points[0];
+          const [ex, ez] = d.points[1];
+          const radius = Math.max(5, Math.hypot(ex - cx, ez - cz));
+          const circle = L.circle(mcToLatLng(cx, cz), {
+            ...commonOpts,
+            radius,
+            fillColor: d.color || '#ffffff',
+            fillOpacity: isSel ? 0.2 : 0.1,
+          });
+          bindSelect(circle);
+          circle.addTo(drawGroup);
+        } else if (d.kind === 'polygon' && latLngs.length >= 3) {
+          const poly = L.polygon(latLngs, {
+            ...commonOpts,
+            fillColor: d.color || '#ffffff',
+            fillOpacity: isSel ? 0.22 : 0.11,
+          });
+          bindSelect(poly);
+          poly.addTo(drawGroup);
+        } else {
+          // line or arrow
+          const line = L.polyline(latLngs, commonOpts);
+          bindSelect(line);
+          line.addTo(drawGroup);
+
+          if (d.kind === 'arrow' && latLngs.length >= 2) {
+            const p1 = latLngs[latLngs.length - 2];
+            const p2 = latLngs[latLngs.length - 1];
+            const arrowPts = computeArrowHead(p1, p2);
+            const head = L.polygon(arrowPts, {
+              color: d.color || '#ffffff',
+              weight: 1.5,
+              fillColor: d.color || '#ffffff',
+              fillOpacity: 0.95,
+            });
+            bindSelect(head);
+            head.addTo(drawGroup);
+          }
+        }
+
+        // Optional tactical text label at centroid / midpoint
+        if (d.label) {
+          const mid = latLngs[Math.floor(latLngs.length / 2)];
+          const labelIcon = L.divIcon({
+            className: 'knr-drawing-label',
+            html: `<div style="transform:translate(-50%,-50%);padding:2px 8px;border-radius:9999px;background:rgba(8,8,10,0.88);border:1px solid ${d.color}88;color:${d.color};font-size:10px;font-family:monospace;white-space:nowrap;pointer-events:none;">${escapeHtml(d.label)}</div>`,
+            iconSize: [0, 0],
+          });
+          L.marker(mid, { icon: labelIcon, interactive: false }).addTo(drawGroup);
+        }
+      }
+    }
+
+    const draftGroup = draftGroupRef.current;
+    if (draftGroup) {
+      draftGroup.clearLayers();
+      if (drawTool !== 'select' && draftPoints.length > 0) {
+        const previewPts = hoverPoint ? [...draftPoints, hoverPoint] : draftPoints;
+        const latLngs = previewPts.map(([x, z]) => mcToLatLng(x, z));
+        const opts: L.PathOptions = {
+          color: drawColor,
+          weight: 2.5,
+          opacity: 0.9,
+          dashArray: '6 6',
+          interactive: false,
+        };
+
+        if (drawTool === 'circle' && previewPts.length >= 2) {
+          const [cx, cz] = previewPts[0];
+          const [ex, ez] = previewPts[1];
+          const r = Math.max(5, Math.hypot(ex - cx, ez - cz));
+          L.circle(mcToLatLng(cx, cz), {
+            ...opts,
+            radius: r,
+            fillColor: drawColor,
+            fillOpacity: 0.1,
+          }).addTo(draftGroup);
+        } else if (drawTool === 'polygon' && latLngs.length >= 3) {
+          L.polygon(latLngs, { ...opts, fillColor: drawColor, fillOpacity: 0.1 }).addTo(
+            draftGroup
+          );
+        } else if (latLngs.length >= 2) {
+          L.polyline(latLngs, opts).addTo(draftGroup);
+          if (drawTool === 'arrow') {
+            const arrowPts = computeArrowHead(
+              latLngs[latLngs.length - 2],
+              latLngs[latLngs.length - 1]
+            );
+            L.polygon(arrowPts, {
+              color: drawColor,
+              fillColor: drawColor,
+              fillOpacity: 0.9,
+              weight: 1,
+              interactive: false,
+            }).addTo(draftGroup);
+          }
+        }
+
+        for (const [x, z] of draftPoints) {
+          L.circleMarker(mcToLatLng(x, z), {
+            radius: 4,
+            color: drawColor,
+            fillColor: '#070708',
+            fillOpacity: 1,
+            weight: 2,
+            interactive: false,
+          }).addTo(draftGroup);
+        }
+      }
+    }
+  }, [drawings, activeLayer, selectedDrawing, drawTool, draftPoints, hoverPoint, drawColor]);
+
+  // Save drawing handler
+  async function saveDrawing(pointsToSave: [number, number][]) {
+    if (!activeLayer || drawTool === 'select') return;
+    const minPts = drawTool === 'polygon' ? 3 : 2;
+    if (pointsToSave.length < minPts) return;
+
+    setSavingDrawing(true);
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from('map_drawings')
+        .insert({
+          layer_id: activeLayer.id,
+          kind: drawTool,
+          label: drawLabel.trim(),
+          color: drawColor,
+          dashed: drawDashed,
+          points: pointsToSave,
+          created_by: profile?.id ?? null,
+        })
+        .select('*')
+        .single();
+
+      if (!error && data) {
+        setDrawings((prev) =>
+          prev.some((d) => d.id === (data as MapDrawing).id)
+            ? prev
+            : [...prev, data as MapDrawing]
+        );
+      }
+      setDraftPoints([]);
+      setHoverPoint(null);
+      setDrawLabel('');
+    } finally {
+      setSavingDrawing(false);
+    }
+  }
+
+  finishDrawingRef.current = saveDrawing;
+
+  async function handleDeleteDrawing(d: MapDrawing) {
+    const supabase = createClient();
+    const { error } = await supabase.from('map_drawings').delete().eq('id', d.id);
+    if (!error) {
+      setDrawings((prev) => prev.filter((item) => item.id !== d.id));
+      if (selectedDrawing?.id === d.id) setSelectedDrawing(null);
+    }
+  }
 
   // 6. Focus marker if opened via ?marker=ID (pan cleanly without over-zooming!)
   const focusedOnceRef = useRef<string | null>(null);
@@ -804,14 +1087,146 @@ export function TacticalMap({
       </div>
 
       {/* Map Viewport */}
-      <div className={`flex-1 relative min-h-[320px] ${placingMode ? '[&_.leaflet-container]:!cursor-crosshair' : ''}`}>
-        <div
-          ref={mapContainerRef}
-          className="w-full h-full"
-        />
+      <div
+        className={`flex-1 relative min-h-[320px] ${
+          placingMode || drawTool !== 'select'
+            ? '[&_.leaflet-container]:!cursor-crosshair'
+            : ''
+        }`}
+      >
+        <div ref={mapContainerRef} className="w-full h-full" />
+
+        {/* Squad / Iron Nest Tactical Drawing Toolbar */}
+        {canPlace && (
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[1000] flex flex-col items-center gap-2 max-w-[calc(100%-2rem)]">
+            <div className="flex flex-wrap items-center justify-center gap-1 px-2 py-1.5 rounded-full bg-[#0a0a0c]/92 border border-white/15 backdrop-blur-md shadow-2xl">
+              {(
+                [
+                  { id: 'select', label: 'Курсор', icon: MousePointer2 },
+                  { id: 'arrow', label: 'Стрелка', icon: MoveUpRight },
+                  { id: 'line', label: 'Линия', icon: Spline },
+                  { id: 'polygon', label: 'Граница', icon: Pentagon },
+                  { id: 'circle', label: 'Радиус', icon: CircleIcon },
+                ] as const
+              ).map((t) => {
+                const Icon = t.icon;
+                const active = drawTool === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setDrawTool(t.id);
+                      setPlacingMode(false);
+                      setDraftPoints([]);
+                      setHoverPoint(null);
+                    }}
+                    className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-white text-black'
+                        : 'text-neutral-300 hover:text-white hover:bg-white/[0.08]'
+                    }`}
+                    title={t.label}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">{t.label}</span>
+                  </button>
+                );
+              })}
+
+              {drawTool !== 'select' && (
+                <>
+                  <span className="w-px h-5 bg-white/15 mx-1" />
+                  <div className="flex items-center gap-1.5 px-1">
+                    {DRAW_COLORS.map((c) => (
+                      <button
+                        key={c.hex}
+                        type="button"
+                        onClick={() => setDrawColor(c.hex)}
+                        title={c.name}
+                        style={{ backgroundColor: c.hex }}
+                        className={`w-4 h-4 rounded-full transition-transform cursor-pointer ${
+                          drawColor === c.hex
+                            ? 'ring-2 ring-white ring-offset-2 ring-offset-[#0a0a0c] scale-110'
+                            : 'opacity-65 hover:opacity-100'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDrawDashed((v) => !v)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-mono border transition-colors cursor-pointer ${
+                      drawDashed
+                        ? 'bg-white text-black border-white'
+                        : 'text-neutral-400 border-white/15 hover:text-white'
+                    }`}
+                    title="Пунктирная линия"
+                  >
+                    - - -
+                  </button>
+                </>
+              )}
+            </div>
+
+            {/* Active Draft Controls */}
+            {drawTool !== 'select' && (
+              <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-full bg-[#0a0a0c]/92 border border-white/15 backdrop-blur-md text-xs shadow-xl">
+                <input
+                  type="text"
+                  value={drawLabel}
+                  onChange={(e) => setDrawLabel(e.target.value)}
+                  placeholder="Подпись (необяз.)"
+                  className="bg-transparent text-xs text-white placeholder:text-neutral-500 focus:outline-none w-36 font-mono"
+                />
+                <span className="text-[11px] font-mono text-neutral-400">
+                  {drawTool === 'circle'
+                    ? draftPoints.length === 0
+                      ? 'Клик 1: центр'
+                      : 'Клик 2: край радиуса'
+                    : `Точек: ${draftPoints.length}`}
+                </span>
+                {draftPoints.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setDraftPoints((p) => p.slice(0, -1))}
+                    className="p-1 rounded-full hover:bg-white/10 text-neutral-300 cursor-pointer"
+                    title="Убрать последнюю точку"
+                  >
+                    <Undo2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                {drawTool !== 'circle' &&
+                  draftPoints.length >= (drawTool === 'polygon' ? 3 : 2) && (
+                    <button
+                      type="button"
+                      disabled={savingDrawing}
+                      onClick={() => void saveDrawing(draftPoints)}
+                      className="btn-primary px-3 py-1 text-[11px] cursor-pointer"
+                    >
+                      {savingDrawing ? '...' : 'Готово'}
+                    </button>
+                  )}
+                {draftPoints.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftPoints([]);
+                      setHoverPoint(null);
+                    }}
+                    className="text-neutral-400 hover:text-white p-1 cursor-pointer"
+                    title="Сбросить"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {placingMode && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[1000] px-4 py-2 rounded-full bg-white text-black font-mono text-xs font-medium shadow-2xl flex items-center gap-3">
+          <div className="absolute top-20 left-1/2 -translate-x-1/2 z-[1000] px-4 py-2 rounded-full bg-white text-black font-mono text-xs font-medium shadow-2xl flex items-center gap-3">
             <Crosshair className="w-3.5 h-3.5" />
             Кликните на карту для постановки метки
             <button
@@ -835,6 +1250,58 @@ export function TacticalMap({
             ПКМ — временная точка
           </span>
         </div>
+
+        {/* Selected Drawing Floating Card */}
+        {selectedDrawing && !selectedMarker && (
+          <div className="absolute bottom-5 right-5 z-[1000] w-72 max-w-[calc(100%-2.5rem)] panel-elevated p-4 space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: selectedDrawing.color }}
+                  />
+                  <span>{DRAW_KIND_LABELS[selectedDrawing.kind]}</span>
+                </div>
+                <h3 className="text-sm font-medium text-white mt-1 truncate">
+                  {selectedDrawing.label || 'Без подписи'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedDrawing(null)}
+                className="text-neutral-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {selectedDrawing.kind === 'circle' && selectedDrawing.points.length >= 2 && (
+              <div className="text-xs font-mono text-neutral-400">
+                Радиус:{' '}
+                <span className="text-white">
+                  {Math.round(
+                    Math.hypot(
+                      selectedDrawing.points[1][0] - selectedDrawing.points[0][0],
+                      selectedDrawing.points[1][1] - selectedDrawing.points[0][1]
+                    )
+                  )}{' '}
+                  блоков
+                </span>
+              </div>
+            )}
+
+            {(canModerateAll || selectedDrawing.created_by === profile?.id) && (
+              <button
+                type="button"
+                onClick={() => void handleDeleteDrawing(selectedDrawing)}
+                className="btn-secondary w-full py-1.5 text-xs font-mono flex items-center justify-center gap-1.5 text-neutral-200 hover:text-white cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Удалить рисунок
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Selected Marker Floating Card */}
         {selectedMarker && (
@@ -1181,6 +1648,27 @@ export function TacticalMap({
       />
     </div>
   );
+}
+
+function computeArrowHead(
+  p1: [number, number],
+  p2: [number, number]
+): [number, number][] {
+  const dLat = p2[0] - p1[0];
+  const dLng = p2[1] - p1[1];
+  const segLen = Math.hypot(dLat, dLng);
+  const headLen = Math.max(22, Math.min(110, segLen * 0.22));
+  const angle = Math.atan2(dLat, dLng);
+  const spread = (28 * Math.PI) / 180;
+  const wing1: [number, number] = [
+    p2[0] - headLen * Math.sin(angle - spread),
+    p2[1] - headLen * Math.cos(angle - spread),
+  ];
+  const wing2: [number, number] = [
+    p2[0] - headLen * Math.sin(angle + spread),
+    p2[1] - headLen * Math.cos(angle + spread),
+  ];
+  return [p2, wing1, wing2];
 }
 
 function escapeHtml(text: string): string {
