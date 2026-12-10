@@ -78,6 +78,22 @@ export function PersonnelDossier({
   const [newRecordTitle, setNewRecordTitle] = useState('');
   const [newRecordDesc, setNewRecordDesc] = useState('');
   const [addingRecord, setAddingRecord] = useState(false);
+  const [showAllVehicles, setShowAllVehicles] = useState(false);
+
+  const MAX_VISIBLE_VEHICLES = 5;
+  const visibleVehicles = showAllVehicles
+    ? vehicles
+    : vehicles.slice(0, MAX_VISIBLE_VEHICLES);
+  const hiddenVehiclesCount = Math.max(0, vehicles.length - MAX_VISIBLE_VEHICLES);
+
+  function pluralizeTransport(n: number): string {
+    const mod100 = n % 100;
+    const mod10 = n % 10;
+    if (mod100 >= 11 && mod100 <= 14) return 'Транспортов';
+    if (mod10 === 1) return 'Транспорт';
+    if (mod10 >= 2 && mod10 <= 4) return 'Транспорта';
+    return 'Транспортов';
+  }
 
   const commander = allProfiles.find((p) => p.id === target.commander_id);
   const deputy = allProfiles.find((p) => p.id === target.deputy_id);
@@ -580,16 +596,23 @@ export function PersonnelDossier({
         {/* Right Column */}
         <div className="space-y-6">
           <div className="panel p-6 space-y-3">
-            <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
-              Закреплённая техника
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
+                Закреплённая техника
+              </h2>
+              {vehicles.length > 0 && (
+                <span className="text-[11px] font-mono text-neutral-500">
+                  {vehicles.length}
+                </span>
+              )}
+            </div>
             {vehicles.length === 0 ? (
               <div className="text-xs font-mono text-neutral-500 py-2">
                 Техника не закреплена.
               </div>
             ) : (
               <div className="space-y-2">
-                {vehicles.map((v) => {
+                {visibleVehicles.map((v) => {
                   const vst = VEHICLE_STATUS_META[v.status] ?? VEHICLE_STATUS_META.reserve;
                   const roles: string[] = [];
                   if (v.assigned_profile_id === target.id) roles.push('Ответственный');
@@ -616,6 +639,18 @@ export function PersonnelDossier({
                     </Link>
                   );
                 })}
+
+                {hiddenVehiclesCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllVehicles((prev) => !prev)}
+                    className="btn-secondary w-full py-2 text-xs font-mono text-neutral-200 hover:text-white cursor-pointer"
+                  >
+                    {showAllVehicles
+                      ? 'Свернуть список'
+                      : `+${hiddenVehiclesCount} ${pluralizeTransport(hiddenVehiclesCount)}`}
+                  </button>
+                )}
               </div>
             )}
           </div>

@@ -804,10 +804,10 @@ export function TacticalMap({
       </div>
 
       {/* Map Viewport */}
-      <div className="flex-1 relative min-h-[320px]">
+      <div className={`flex-1 relative min-h-[320px] ${placingMode ? '[&_.leaflet-container]:!cursor-crosshair' : ''}`}>
         <div
           ref={mapContainerRef}
-          className={`w-full h-full ${placingMode ? 'cursor-crosshair' : ''}`}
+          className="w-full h-full"
         />
 
         {placingMode && (
