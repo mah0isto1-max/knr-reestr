@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   UserPlus,
@@ -22,6 +22,7 @@ import {
 } from '@/lib/permissions';
 import { PlayerPicker } from '@/components/PlayerPicker';
 import { CustomSelect } from '@/components/CustomSelect';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import type {
   Formation,
   MapLayer,
@@ -47,7 +48,7 @@ export function AdminPanel({
   initialLayers,
 }: AdminPanelProps) {
   const router = useRouter();
-  const { profile: actor } = useAuth();
+  const { profile: actor, refreshProfile } = useAuth();
 
   const canAccounts = hasPermission(actor, 'manage_accounts');
   const canRanks = hasPermission(actor, 'manage_ranks');
@@ -69,6 +70,30 @@ export function AdminPanel({
   const [formations, setFormations] = useState<Formation[]>(initialFormations);
   const [layers, setLayers] = useState<MapLayer[]>(initialLayers);
   const [notice, setNotice] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<{
+    title: string;
+    description?: string;
+    confirmLabel?: string;
+    inputMode?: { placeholder: string; type?: 'text' | 'password'; minLength?: number };
+    onConfirm: (val?: string) => void;
+  } | null>(null);
+
+  const tabsContainerRef = useRef<HTMLDivElement | null>(null);
+  const tabBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [tabSlider, setTabSlider] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
+
+  useLayoutEffect(() => {
+    const container = tabsContainerRef.current;
+    const activeBtn = tabBtnRefs.current[tab];
+    if (!container || !activeBtn) return;
+    const cRect = container.getBoundingClientRect();
+    const aRect = activeBtn.getBoundingClientRect();
+    setTabSlider({ left: aRect.left - cRect.left, width: aRect.width, ready: true });
+  }, [tab]);
 
   const [accUsername, setAccUsername] = useState('');
   const [accPassword, setAccPassword] = useState('');
@@ -131,34 +156,42 @@ export function AdminPanel({
     }
   }
 
-  async function handleResetPassword(p: Profile) {
-    if (!isSupabaseConfigured()) {
-      showNotice('Демо-режим: сброс пароля доступен после подключения Supabase.');
-      return;
-    }
-    const newPass = prompt(`Новый пароль (от 6 символов) для @${p.username}:`);
-    if (!newPass || newPass.length < 6) return;
-    const res = await fetch('/api/admin/users', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user_id: p.id, new_password: newPass }),
+  function handleResetPassword(p: Profile) {
+    setDialog({
+      title: `Сброс пароля для @${p.username}`,
+      description: `Укажите новый пароль для бойца ${p.minecraft_nick} (минимум 6 символов).`,
+      confirmLabel: 'Обновить пароль',
+      inputMode: { placeholder: 'Новый пароль (от 6 символов)', type: 'text', minLength: 6 },
+      onConfirm: async (newPass) => {
+        setDialog(null);
+        if (!newPass || newPass.length < 6) return;
+        const res = await fetch('/api/admin/users', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: p.id, new_password: newPass }),
+        });
+        if (res.ok) showNotice(`Пароль для @${p.username} обновлён.`);
+        else showNotice('Не удалось обновить пароль.');
+      },
     });
-    if (res.ok) showNotice(`Пароль для @${p.username} обновлён.`);
   }
 
-  async function handleDeleteAccount(p: Profile) {
-    if (!confirm(`Удалить аккаунт @${p.username}?`)) return;
-    if (!isSupabaseConfigured()) {
-      setProfiles((prev) => prev.filter((item) => item.id !== p.id));
-      return;
-    }
-    const res = await fetch(`/api/admin/users?id=${encodeURIComponent(p.id)}`, {
-      method: 'DELETE',
+  function handleDeleteAccount(p: Profile) {
+    setDialog({
+      title: `Удалить аккаунт @${p.username}?`,
+      description: `Личное дело бойца ${p.minecraft_nick} и доступ к порталу будут удалены безвозвратно.`,
+      confirmLabel: 'Удалить',
+      onConfirm: async () => {
+        setDialog(null);
+        const res = await fetch(`/api/admin/users?id=${encodeURIComponent(p.id)}`, {
+          method: 'DELETE',
+        });
+        if (res.ok) {
+          setProfiles((prev) => prev.filter((item) => item.id !== p.id));
+          showNotice(`Аккаунт @${p.username} удалён.`);
+        }
+      },
     });
-    if (res.ok) {
-      setProfiles((prev) => prev.filter((item) => item.id !== p.id));
-      showNotice(`Аккаунт @${p.username} удалён.`);
-    }
   }
 
   function updateLocalRank(id: string, patch: Partial<Rank>) {
@@ -175,10 +208,6 @@ export function AdminPanel({
   }
 
   async function handleSaveRank(rank: Rank) {
-    if (!isSupabaseConfigured()) {
-      showNotice(`Звание «${rank.name}» обновлено в демо-режиме.`);
-      return;
-    }
     const supabase = createClient();
     const { error } = await supabase
       .from('ranks')
@@ -190,10 +219,13 @@ export function AdminPanel({
         permissions: rank.permissions,
       })
       .eq('id', rank.id);
-    if (!error) {
-      showNotice(`Звание «${rank.name}» сохранено.`);
-      router.refresh();
+    if (error) {
+      showNotice(`Ошибка сохранения: ${error.message}`);
+      return;
     }
+    await refreshProfile();
+    showNotice(`Звание «${rank.name}» и права всех бойцов с этим званием обновлены.`);
+    router.refresh();
   }
 
   async function handleCreateRank(e: React.FormEvent) {
@@ -239,15 +271,21 @@ export function AdminPanel({
     }
   }
 
-  async function handleDeleteRank(rank: Rank) {
-    if (!confirm(`Удалить звание «${rank.name}»?`)) return;
-    if (!isSupabaseConfigured()) {
-      setRanks((prev) => prev.filter((r) => r.id !== rank.id));
-      return;
-    }
-    const supabase = createClient();
-    const { error } = await supabase.from('ranks').delete().eq('id', rank.id);
-    if (!error) setRanks((prev) => prev.filter((r) => r.id !== rank.id));
+  function handleDeleteRank(rank: Rank) {
+    setDialog({
+      title: `Удалить звание «${rank.name}»?`,
+      description: 'У бойцов с этим званием поле звания станет пустым.',
+      confirmLabel: 'Удалить',
+      onConfirm: async () => {
+        setDialog(null);
+        const supabase = createClient();
+        const { error } = await supabase.from('ranks').delete().eq('id', rank.id);
+        if (!error) {
+          setRanks((prev) => prev.filter((r) => r.id !== rank.id));
+          showNotice(`Звание «${rank.name}» удалено.`);
+        }
+      },
+    });
   }
 
   async function handleCreateFormation(e: React.FormEvent) {
@@ -289,15 +327,21 @@ export function AdminPanel({
     }
   }
 
-  async function handleDeleteFormation(f: Formation) {
-    if (!confirm(`Удалить формирование «${f.name}»?`)) return;
-    if (!isSupabaseConfigured()) {
-      setFormations((prev) => prev.filter((item) => item.id !== f.id));
-      return;
-    }
-    const supabase = createClient();
-    const { error } = await supabase.from('formations').delete().eq('id', f.id);
-    if (!error) setFormations((prev) => prev.filter((item) => item.id !== f.id));
+  function handleDeleteFormation(f: Formation) {
+    setDialog({
+      title: `Удалить формирование «${f.name}»?`,
+      description: 'Бойцы останутся в реестре, но будут откреплены от этого формирования.',
+      confirmLabel: 'Удалить',
+      onConfirm: async () => {
+        setDialog(null);
+        const supabase = createClient();
+        const { error } = await supabase.from('formations').delete().eq('id', f.id);
+        if (!error) {
+          setFormations((prev) => prev.filter((item) => item.id !== f.id));
+          showNotice(`Формирование «${f.name}» удалено.`);
+        }
+      },
+    });
   }
 
   function updateLocalLayer(id: string, patch: Partial<MapLayer>) {
@@ -376,8 +420,21 @@ export function AdminPanel({
         </div>
       )}
 
-      {/* Pill Tabs */}
-      <div className="inline-flex flex-wrap gap-1 p-1 rounded-full bg-white/[0.04] border border-white/[0.08]">
+      {/* Pill Tabs with Smooth Sliding Indicator */}
+      <div
+        ref={tabsContainerRef}
+        className="relative inline-flex flex-wrap gap-1 p-1.5 rounded-full bg-white/[0.04] border border-white/[0.08]"
+      >
+        {tabSlider.ready && (
+          <span
+            aria-hidden="true"
+            style={{
+              transform: `translateX(${tabSlider.left}px)`,
+              width: `${tabSlider.width}px`,
+            }}
+            className="absolute left-0 top-1.5 bottom-1.5 rounded-full bg-white transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none"
+          />
+        )}
         {availableTabs
           .filter((t) => t.allowed)
           .map((t) => {
@@ -387,9 +444,12 @@ export function AdminPanel({
               <button
                 key={t.id}
                 type="button"
+                ref={(el) => {
+                  tabBtnRefs.current[t.id] = el;
+                }}
                 onClick={() => setTab(t.id)}
-                className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center gap-2 transition-colors cursor-pointer ${
-                  active ? 'bg-white text-black' : 'text-neutral-400 hover:text-white'
+                className={`relative z-10 px-4 py-1.5 rounded-full text-xs font-medium flex items-center gap-2 transition-colors duration-200 cursor-pointer ${
+                  active ? 'text-black' : 'text-neutral-400 hover:text-white'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -832,6 +892,15 @@ export function AdminPanel({
           ))}
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(dialog)}
+        title={dialog?.title ?? ''}
+        description={dialog?.description}
+        confirmLabel={dialog?.confirmLabel}
+        inputMode={dialog?.inputMode}
+        onConfirm={(val) => dialog?.onConfirm(val)}
+        onCancel={() => setDialog(null)}
+      />
     </div>
   );
 }

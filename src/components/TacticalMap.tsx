@@ -20,7 +20,35 @@ import { getRankOrder, hasPermission } from '@/lib/permissions';
 import { MARKER_CATEGORY_META } from '@/lib/constants';
 import { MarkerCategoryIcon, getMarkerSvgMarkup } from '@/components/Icons';
 import { CustomSelect } from '@/components/CustomSelect';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { MapLayer, MapMarker, MarkerCategory, Rank } from '@/types/database';
+
+interface TempPing {
+  id: string;
+  title: string;
+  coord_x: number;
+  coord_z: number;
+  author: string;
+  expiresAt: number;
+}
+
+const QUICK_PING_PRESETS = [
+  'Враг здесь',
+  'Сбор',
+  'Опасность',
+  'Нужна помощь',
+  'Техника противника',
+  'Огонь сюда',
+];
+
+const PING_DURATIONS = [
+  { label: '15с', seconds: 15 },
+  { label: '30с', seconds: 30 },
+  { label: '60с', seconds: 60 },
+  { label: '2м', seconds: 120 },
+  { label: '3м', seconds: 180 },
+];
 
 interface TacticalMapProps {
   initialLayers: MapLayer[];
@@ -68,6 +96,17 @@ export function TacticalMap({
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const [editorOpen, setEditorOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<MapMarker | null>(null);
+  const [tempPings, setTempPings] = useState<TempPing[]>([]);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const [pingMenu, setPingMenu] = useState<{
+    screenX: number;
+    screenY: number;
+    mcX: number;
+    mcZ: number;
+  } | null>(null);
+  const [pingDuration, setPingDuration] = useState<number>(60);
+  const [customPingText, setCustomPingText] = useState('');
   const [editingMarkerId, setEditingMarkerId] = useState<string | null>(null);
   const [formTitle, setFormTitle] = useState('');
   const [formCategory, setFormCategory] = useState<MarkerCategory>('base');
@@ -83,6 +122,8 @@ export function TacticalMap({
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
   const markersGroupRef = useRef<L.LayerGroup | null>(null);
+  const pingsGroupRef = useRef<L.LayerGroup | null>(null);
+  const channelRef = useRef<RealtimeChannel | null>(null);
   const placingModeRef = useRef(placingMode);
   placingModeRef.current = placingMode;
 
@@ -147,16 +188,37 @@ export function TacticalMap({
           setLayers((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
         }
       )
+      .on('broadcast', { event: 'temp_ping' }, ({ payload }) => {
+        const incoming = payload as TempPing;
+        if (!incoming?.id || incoming.expiresAt <= Date.now()) return;
+        setTempPings((prev) =>
+          prev.some((p) => p.id === incoming.id) ? prev : [...prev, incoming]
+        );
+      })
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') setRealtimeStatus('live');
         else if (status === 'CLOSED' || status === 'CHANNEL_ERROR')
           setRealtimeStatus('offline');
       });
 
+    channelRef.current = channel;
+
     return () => {
+      channelRef.current = null;
       void supabase.removeChannel(channel);
     };
   }, []);
+
+  // Tick every second while temporary pings exist to update countdown & auto-expire
+  useEffect(() => {
+    if (tempPings.length === 0) return;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      setNowTick(now);
+      setTempPings((prev) => prev.filter((p) => p.expiresAt > now));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [tempPings.length]);
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
@@ -174,12 +236,25 @@ export function TacticalMap({
 
     layerGroupRef.current = L.layerGroup().addTo(map);
     markersGroupRef.current = L.layerGroup().addTo(map);
+    pingsGroupRef.current = L.layerGroup().addTo(map);
 
     map.on('mousemove', (e: L.LeafletMouseEvent) => {
       setCursorCoords(latLngToMc(e.latlng.lat, e.latlng.lng));
     });
 
+    map.on('contextmenu', (e: L.LeafletMouseEvent) => {
+      L.DomEvent.preventDefault(e.originalEvent);
+      const coords = latLngToMc(e.latlng.lat, e.latlng.lng);
+      const menuW = 280;
+      const menuH = 260;
+      const x = Math.min(window.innerWidth - menuW - 12, Math.max(12, e.originalEvent.clientX));
+      const y = Math.min(window.innerHeight - menuH - 12, Math.max(12, e.originalEvent.clientY));
+      setCustomPingText('');
+      setPingMenu({ screenX: x, screenY: y, mcX: coords.x, mcZ: coords.z });
+    });
+
     map.on('click', (e: L.LeafletMouseEvent) => {
+      setPingMenu(null);
       if (!placingModeRef.current) return;
       const coords = latLngToMc(e.latlng.lat, e.latlng.lng);
       setEditingMarkerId(null);
@@ -202,6 +277,7 @@ export function TacticalMap({
       mapRef.current = null;
       layerGroupRef.current = null;
       markersGroupRef.current = null;
+      pingsGroupRef.current = null;
     };
   }, []);
 
@@ -326,7 +402,79 @@ export function TacticalMap({
       });
       leafletMarker.addTo(group);
     }
-  }, [visibleMarkers, selectedMarker]);
+    // Render temporary timed pings with live countdown
+    const pingGroup = pingsGroupRef.current;
+    if (pingGroup) {
+      pingGroup.clearLayers();
+      for (const p of tempPings) {
+        const secLeft = Math.max(0, Math.ceil((p.expiresAt - nowTick) / 1000));
+        if (secLeft <= 0) continue;
+        const mins = Math.floor(secLeft / 60);
+        const secs = String(secLeft % 60).padStart(2, '0');
+
+        const pingIcon = L.divIcon({
+          className: 'knr-temp-ping',
+          html: `
+            <div style="position:relative;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);pointer-events:none;">
+              <div style="position:relative;width:14px;height:14px;">
+                <span class="knr-ping-ring"></span>
+                <div style="position:absolute;inset:0;border-radius:9999px;background:#ffffff;box-shadow:0 0 16px rgba(255,255,255,0.95);"></div>
+              </div>
+              <div style="
+                margin-top:8px;
+                padding:3px 9px;
+                border-radius:9999px;
+                background:rgba(255,255,255,0.96);
+                color:#070708;
+                font-size:10px;
+                font-weight:600;
+                font-family:monospace;
+                white-space:nowrap;
+                box-shadow:0 6px 20px rgba(0,0,0,0.65);
+              ">${escapeHtml(p.title)} · ${mins}:${secs}</div>
+              <div style="
+                margin-top:2px;
+                font-size:9px;
+                font-family:monospace;
+                color:rgba(255,255,255,0.75);
+                text-shadow:0 1px 4px #000;
+                white-space:nowrap;
+              ">${escapeHtml(p.author)} (${p.coord_x}, ${p.coord_z})</div>
+            </div>
+          `,
+          iconSize: [0, 0],
+        });
+
+        L.marker(mcToLatLng(p.coord_x, p.coord_z), { icon: pingIcon, interactive: false }).addTo(
+          pingGroup
+        );
+      }
+    }
+  }, [visibleMarkers, selectedMarker, tempPings, nowTick]);
+
+  function sendTempPing(title: string) {
+    if (!pingMenu || !title.trim()) return;
+    const ping: TempPing = {
+      id: `ping-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title: title.trim(),
+      coord_x: pingMenu.mcX,
+      coord_z: pingMenu.mcZ,
+      author: profile?.minecraft_nick ?? 'Боец',
+      expiresAt: Date.now() + pingDuration * 1000,
+    };
+    setNowTick(Date.now());
+    setTempPings((prev) => [...prev, ping]);
+    setPingMenu(null);
+    setCustomPingText('');
+
+    if (channelRef.current) {
+      void channelRef.current.send({
+        type: 'broadcast',
+        event: 'temp_ping',
+        payload: ping,
+      });
+    }
+  }
 
   useEffect(() => {
     if (!focusMarkerId || !mapRef.current) return;
@@ -463,13 +611,14 @@ export function TacticalMap({
     }
   }
 
-  async function handleDeleteMarker(m: MapMarker) {
-    if (!confirm(`Удалить метку «${m.title}»?`)) return;
-    if (!isSupabaseConfigured()) {
-      setMarkers((prev) => prev.filter((item) => item.id !== m.id));
-      if (selectedMarker?.id === m.id) setSelectedMarker(null);
-      return;
-    }
+  function handleDeleteMarker(m: MapMarker) {
+    setDeleteTarget(m);
+  }
+
+  async function confirmDeleteMarker() {
+    if (!deleteTarget) return;
+    const m = deleteTarget;
+    setDeleteTarget(null);
     const supabase = createClient();
     const { error } = await supabase.from('map_markers').delete().eq('id', m.id);
     if (!error) {
@@ -626,11 +775,15 @@ export function TacticalMap({
         )}
 
         {/* Coordinate HUD */}
-        <div className="absolute bottom-5 left-5 z-[1000] px-3.5 py-1.5 rounded-full bg-[#0a0a0c]/90 border border-white/15 font-mono text-xs text-white backdrop-blur-md pointer-events-none">
-          <span className="text-neutral-500 mr-2">MC</span>
+        <div className="absolute bottom-5 left-5 z-[1000] px-3.5 py-1.5 rounded-full bg-[#0a0a0c]/90 border border-white/15 font-mono text-xs text-white backdrop-blur-md pointer-events-none flex items-center gap-2">
+          <span className="text-neutral-500">MC</span>
           <span>X {cursorCoords.x}</span>
-          <span className="text-neutral-600 mx-2">/</span>
+          <span className="text-neutral-600">/</span>
           <span>Z {cursorCoords.z}</span>
+          <span className="text-neutral-600 hidden sm:inline">•</span>
+          <span className="text-neutral-400 text-[10px] hidden sm:inline">
+            ПКМ — временная точка
+          </span>
         </div>
 
         {/* Selected Marker Floating Card */}
@@ -863,6 +1016,109 @@ export function TacticalMap({
           </form>
         </div>
       )}
+      {/* Right-Click Quick Temporary Ping Menu */}
+      {pingMenu && (
+        <div
+          style={{
+            position: 'fixed',
+            top: `${pingMenu.screenY}px`,
+            left: `${pingMenu.screenX}px`,
+            zIndex: 9999,
+          }}
+          className="w-72 panel-elevated p-3.5 space-y-3 shadow-[0_24px_64px_rgba(0,0,0,0.9)]"
+        >
+          <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
+            <div>
+              <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-white">
+                Временная точка
+              </div>
+              <div className="text-[10px] font-mono text-neutral-500">
+                X: {pingMenu.mcX} / Z: {pingMenu.mcZ}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPingMenu(null)}
+              className="text-neutral-400 hover:text-white cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Duration Pills */}
+          <div className="space-y-1">
+            <div className="text-[10px] font-mono uppercase text-neutral-500">
+              Длительность
+            </div>
+            <div className="grid grid-cols-5 gap-1">
+              {PING_DURATIONS.map((d) => {
+                const active = pingDuration === d.seconds;
+                return (
+                  <button
+                    key={d.seconds}
+                    type="button"
+                    onClick={() => setPingDuration(d.seconds)}
+                    className={`py-1 rounded-md text-[11px] font-mono transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-white text-black font-semibold'
+                        : 'bg-white/[0.05] text-neutral-300 hover:bg-white/[0.12]'
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Quick Presets */}
+          <div className="grid grid-cols-2 gap-1.5">
+            {QUICK_PING_PRESETS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => sendTempPing(preset)}
+                className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white hover:text-black border border-white/[0.09] text-left text-xs text-neutral-200 transition-colors truncate cursor-pointer"
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+
+          {/* Custom Text */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              sendTempPing(customPingText);
+            }}
+            className="flex gap-1.5 pt-1 border-t border-white/[0.08]"
+          >
+            <input
+              type="text"
+              value={customPingText}
+              onChange={(e) => setCustomPingText(e.target.value)}
+              placeholder="Своё название..."
+              className="tactical-input flex-1 py-1.5 px-2.5 text-xs"
+            />
+            <button
+              type="submit"
+              disabled={!customPingText.trim()}
+              className="btn-primary px-3 py-1.5 text-xs disabled:opacity-40 cursor-pointer"
+            >
+              Ок
+            </button>
+          </form>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={deleteTarget ? `Удалить метку «${deleteTarget.title}»?` : ''}
+        description="Метка исчезнет с карты у всех участников КНР."
+        confirmLabel="Удалить"
+        onConfirm={confirmDeleteMarker}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

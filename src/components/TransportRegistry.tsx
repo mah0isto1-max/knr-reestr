@@ -19,6 +19,7 @@ import { VEHICLE_STATUS_META, VEHICLE_TYPE_META } from '@/lib/constants';
 import { VehicleTypeIcon } from '@/components/Icons';
 import { PlayerPicker, type PickablePlayer } from '@/components/PlayerPicker';
 import { CustomSelect } from '@/components/CustomSelect';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import type { PickableMarker } from '@/components/MapBasePickerModal';
 import type {
   Formation,
@@ -58,6 +59,7 @@ export function TransportRegistry({
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [mapPickerOpen, setMapPickerOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [hullNumber, setHullNumber] = useState('');
   const [name, setName] = useState('');
@@ -255,12 +257,14 @@ export function TransportRegistry({
     }
   }
 
-  async function handleDelete(v: Vehicle) {
-    if (!confirm(`Удалить технику «${v.hull_number} ${v.name}»?`)) return;
-    if (!isSupabaseConfigured()) {
-      setVehicles((prev) => prev.filter((item) => item.id !== v.id));
-      return;
-    }
+  function handleDelete(v: Vehicle) {
+    setDeleteTarget(v);
+  }
+
+  async function confirmDeleteVehicle() {
+    if (!deleteTarget) return;
+    const v = deleteTarget;
+    setDeleteTarget(null);
     const supabase = createClient();
     const { error: delErr } = await supabase.from('vehicles').delete().eq('id', v.id);
     if (!delErr) {
@@ -394,13 +398,22 @@ export function TransportRegistry({
                       className={`p-3 rounded-xl text-xs leading-relaxed border ${
                         isDefect
                           ? 'bg-white/[0.06] border-white/25 text-white'
-                          : 'bg-white/[0.02] border-white/[0.08] text-neutral-400'
+                          : 'bg-white/[0.02] border-white/[0.08] text-neutral-300'
                       }`}
                     >
                       <div className="font-mono text-[9px] uppercase tracking-[0.16em] text-neutral-500 mb-1">
-                        Отчёт испытаний
+                        Описание
                       </div>
                       {v.trial_notes}
+                    </div>
+                  )}
+
+                  {v.notes && (
+                    <div className="p-3 rounded-xl text-xs leading-relaxed border bg-white/[0.015] border-white/[0.06] text-neutral-400">
+                      <div className="font-mono text-[9px] uppercase tracking-[0.16em] text-neutral-500 mb-1">
+                        Заметки
+                      </div>
+                      {v.notes}
                     </div>
                   )}
 
@@ -660,16 +673,32 @@ export function TransportRegistry({
               </div>
             </div>
 
-            <div>
-              <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                Отчёт об испытаниях
-              </label>
-              <textarea
-                rows={2}
-                value={trialNotes}
-                onChange={(e) => setTrialNotes(e.target.value)}
-                className="tactical-input w-full"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                  Описание
+                </label>
+                <textarea
+                  rows={3}
+                  value={trialNotes}
+                  onChange={(e) => setTrialNotes(e.target.value)}
+                  placeholder="Характеристики, особенности, вооружение..."
+                  className="tactical-input w-full"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                  Заметки
+                </label>
+                <textarea
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Ремонт, обслуживание, замечания экипажа..."
+                  className="tactical-input w-full"
+                />
+              </div>
             </div>
 
             <div>
@@ -725,6 +754,19 @@ export function TransportRegistry({
           onClose={() => setMapPickerOpen(false)}
         />
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={
+          deleteTarget
+            ? `Удалить технику «${deleteTarget.hull_number} ${deleteTarget.name}»?`
+            : ''
+        }
+        description="Карточка техники будет удалена из реестра без возможности восстановления."
+        confirmLabel="Удалить"
+        onConfirm={confirmDeleteVehicle}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

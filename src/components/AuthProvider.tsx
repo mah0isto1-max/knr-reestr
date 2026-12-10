@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { createClient } from '@/lib/supabase/client';
+import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import type { Profile } from '@/types/database';
 
 interface AuthContextValue {
@@ -26,7 +26,19 @@ export function AuthProvider({
   const [profile, setProfile] = useState<Profile | null>(initialProfile);
   const [loading, setLoading] = useState(!initialProfile);
 
+  // Sync whenever Server Component layout re-renders with updated rank/permissions
+  useEffect(() => {
+    if (initialProfile) {
+      setProfile(initialProfile);
+      setLoading(false);
+    }
+  }, [initialProfile]);
+
   const refreshProfile = useCallback(async () => {
+    if (!isSupabaseConfigured()) {
+      setLoading(false);
+      return;
+    }
     try {
       const supabase = createClient();
       const {
@@ -52,11 +64,15 @@ export function AuthProvider({
     }
   }, []);
 
+  // Keep rank permissions fresh when switching back to the tab
   useEffect(() => {
-    if (!initialProfile) {
+    if (!isSupabaseConfigured()) return;
+    const onFocus = () => {
       void refreshProfile();
-    }
-  }, [initialProfile, refreshProfile]);
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [refreshProfile]);
 
   return (
     <AuthContext.Provider value={{ profile, loading, refreshProfile }}>

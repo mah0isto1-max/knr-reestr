@@ -591,17 +591,28 @@ export function PersonnelDossier({
               <div className="space-y-2">
                 {vehicles.map((v) => {
                   const vst = VEHICLE_STATUS_META[v.status] ?? VEHICLE_STATUS_META.reserve;
+                  const roles: string[] = [];
+                  if (v.assigned_profile_id === target.id) roles.push('Ответственный');
+                  if (v.engineer_id === target.id) roles.push('Инженер');
+                  if (target.formation_id && v.crew_formation_id === target.formation_id) {
+                    roles.push('Формирование');
+                  }
                   return (
                     <Link
                       key={v.id}
                       href="/transport"
-                      className="block p-3.5 rounded-xl bg-white/[0.02] border border-white/[0.08] hover:border-white/25 transition-colors"
+                      className="block p-3.5 rounded-xl bg-white/[0.02] border border-white/[0.08] hover:border-white/25 transition-colors space-y-1"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-xs text-white">{v.hull_number}</span>
                         <span className="mono-pill text-[9px]">{vst.label}</span>
                       </div>
-                      <div className="text-sm text-neutral-300 mt-1">{v.name}</div>
+                      <div className="text-sm text-neutral-200">{v.name}</div>
+                      {roles.length > 0 && (
+                        <div className="text-[10px] font-mono text-neutral-500">
+                          {roles.join(' · ')}
+                        </div>
+                      )}
                     </Link>
                   );
                 })}

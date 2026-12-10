@@ -61,9 +61,10 @@ export default async function PersonnelDetailPage({
       .select('*')
       .or(
         target.formation_id
-          ? `assigned_profile_id.eq.${id},crew_formation_id.eq.${target.formation_id}`
-          : `assigned_profile_id.eq.${id}`
-      ),
+          ? `assigned_profile_id.eq.${id},engineer_id.eq.${id},crew_formation_id.eq.${target.formation_id}`
+          : `assigned_profile_id.eq.${id},engineer_id.eq.${id}`
+      )
+      .order('updated_at', { ascending: false }),
   ]);
 
   return (
