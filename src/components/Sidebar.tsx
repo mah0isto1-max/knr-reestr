@@ -23,6 +23,7 @@ export function Sidebar() {
     () => [
       { href: '/', label: 'Штаб' },
       { href: '/map', label: 'Карта' },
+      { href: '/operations', label: 'Задачи' },
       { href: '/personnel', label: 'Состав' },
       { href: '/transport', label: 'Транспорт' },
       ...(showAdmin ? [{ href: '/admin', label: 'Управление' }] : []),

@@ -34,6 +34,7 @@ import type {
   MapDrawing,
   MapLayer,
   MapMarker,
+  MapPlan,
   MarkerCategory,
   Rank,
 } from '@/types/database';
@@ -42,6 +43,7 @@ interface TacticalMapProps {
   initialLayers: MapLayer[];
   initialMarkers: MapMarker[];
   initialDrawings: MapDrawing[];
+  initialPlans: MapPlan[];
   ranks: Rank[];
 }
 
@@ -113,6 +115,7 @@ export function TacticalMap({
   initialLayers,
   initialMarkers,
   initialDrawings,
+  initialPlans,
   ranks,
 }: TacticalMapProps) {
   const router = useRouter();
@@ -123,6 +126,10 @@ export function TacticalMap({
   const [layers, setLayers] = useState<MapLayer[]>(initialLayers);
   const [allMarkers, setAllMarkers] = useState<MapMarker[]>(initialMarkers);
   const [drawings, setDrawings] = useState<MapDrawing[]>(initialDrawings);
+  const [plans, setPlans] = useState<MapPlan[]>(initialPlans);
+  const [activePlanId, setActivePlanId] = useState<string>('');
+  const [createPlanOpen, setCreatePlanOpen] = useState(false);
+  const [deletePlanOpen, setDeletePlanOpen] = useState(false);
   const activeLayer = layers[0] ?? null;
 
   // Squad / Iron Nest Tactical Drawing State
@@ -187,6 +194,7 @@ export function TacticalMap({
   draftPointsRef.current = draftPoints;
   const isFreehandActiveRef = useRef(false);
   const freehandPointsRef = useRef<[number, number][]>([]);
+  const lastFreehandPxRef = useRef<{ x: number; y: number } | null>(null);
   const finishDrawingRef = useRef<((pts: [number, number][]) => Promise<void>) | null>(null);
   const deleteDrawingRef = useRef<((d: MapDrawing) => Promise<void>) | null>(null);
   const cleanedIdsRef = useRef<Set<string>>(new Set());
@@ -233,12 +241,17 @@ export function TacticalMap({
     let cancelled = false;
 
     async function loadFresh() {
-      const [{ data: freshLayers }, { data: freshMarkers }, { data: freshDrawings }] =
-        await Promise.all([
-          supabase.from('map_layers').select('*').eq('dimension', 'overworld'),
-          supabase.from('map_markers').select('*').order('updated_at', { ascending: false }),
-          supabase.from('map_drawings').select('*').order('created_at', { ascending: true }),
-        ]);
+      const [
+        { data: freshLayers },
+        { data: freshMarkers },
+        { data: freshDrawings },
+        { data: freshPlans },
+      ] = await Promise.all([
+        supabase.from('map_layers').select('*').eq('dimension', 'overworld'),
+        supabase.from('map_markers').select('*').order('updated_at', { ascending: false }),
+        supabase.from('map_drawings').select('*').order('created_at', { ascending: true }),
+        supabase.from('map_plans').select('*').order('created_at', { ascending: true }),
+      ]);
       if (cancelled) return;
       if (freshLayers && freshLayers.length > 0) {
         setLayers(freshLayers as MapLayer[]);
@@ -248,6 +261,9 @@ export function TacticalMap({
       }
       if (freshDrawings) {
         setDrawings(freshDrawings as MapDrawing[]);
+      }
+      if (freshPlans) {
+        setPlans(freshPlans as MapPlan[]);
       }
     }
 
@@ -366,10 +382,25 @@ export function TacticalMap({
     markersGroupRef.current = L.layerGroup().addTo(map);
     pingsGroupRef.current = L.layerGroup().addTo(map);
 
+    const finishFreehandStroke = () => {
+      if (!isFreehandActiveRef.current) return;
+      isFreehandActiveRef.current = false;
+      lastFreehandPxRef.current = null;
+      const finalPts = freehandPointsRef.current;
+      freehandPointsRef.current = [];
+      if (finalPts.length >= 2) {
+        void finishDrawingRef.current?.(finalPts);
+      } else {
+        setDraftPoints([]);
+      }
+    };
+
     map.on('mousedown', (e: L.LeafletMouseEvent) => {
       if (drawToolRef.current !== 'freehand' || e.originalEvent.button !== 0) return;
+      L.DomEvent.preventDefault(e.originalEvent);
       const mc = latLngToMc(e.latlng.lat, e.latlng.lng);
       isFreehandActiveRef.current = true;
+      lastFreehandPxRef.current = { x: e.containerPoint.x, y: e.containerPoint.y };
       freehandPointsRef.current = [[mc.x, mc.z]];
       setDraftPoints([[mc.x, mc.z]]);
     });
@@ -379,11 +410,17 @@ export function TacticalMap({
       setCursorCoords(mc);
 
       if (drawToolRef.current === 'freehand' && isFreehandActiveRef.current) {
-        const pts = freehandPointsRef.current;
-        const last = pts[pts.length - 1];
-        // Sample points cleanly so strokes are smooth yet lightweight
-        if (!last || Math.hypot(mc.x - last[0], mc.z - last[1]) >= 12) {
-          const updated: [number, number][] = [...pts, [mc.x, mc.z]];
+        // If left button was released outside map or over UI, stop drawing immediately
+        if ((e.originalEvent.buttons & 1) !== 1) {
+          finishFreehandStroke();
+          return;
+        }
+        const prevPx = lastFreehandPxRef.current;
+        const dx = prevPx ? e.containerPoint.x - prevPx.x : 999;
+        const dy = prevPx ? e.containerPoint.y - prevPx.y : 999;
+        if (Math.hypot(dx, dy) >= 5) {
+          lastFreehandPxRef.current = { x: e.containerPoint.x, y: e.containerPoint.y };
+          const updated: [number, number][] = [...freehandPointsRef.current, [mc.x, mc.z]];
           freehandPointsRef.current = updated;
           setDraftPoints(updated);
         }
@@ -400,17 +437,9 @@ export function TacticalMap({
       }
     });
 
-    map.on('mouseup', () => {
-      if (drawToolRef.current !== 'freehand' || !isFreehandActiveRef.current) return;
-      isFreehandActiveRef.current = false;
-      const finalPts = freehandPointsRef.current;
-      freehandPointsRef.current = [];
-      if (finalPts.length >= 2) {
-        void finishDrawingRef.current?.(finalPts);
-      } else {
-        setDraftPoints([]);
-      }
-    });
+    const onWindowMouseUp = () => finishFreehandStroke();
+    window.addEventListener('mouseup', onWindowMouseUp);
+    window.addEventListener('blur', onWindowMouseUp);
 
     map.on('contextmenu', (e: L.LeafletMouseEvent) => {
       L.DomEvent.preventDefault(e.originalEvent);
@@ -468,6 +497,8 @@ export function TacticalMap({
     mapRef.current = map;
 
     return () => {
+      window.removeEventListener('mouseup', onWindowMouseUp);
+      window.removeEventListener('blur', onWindowMouseUp);
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;
@@ -666,13 +697,21 @@ export function TacticalMap({
     }
   }, [drawTool]);
 
+  const planDrawings = useMemo(
+    () =>
+      drawings.filter((d) => {
+        if (activeLayer && d.layer_id !== activeLayer.id) return false;
+        return activePlanId ? d.plan_id === activePlanId : !d.plan_id;
+      }),
+    [drawings, activeLayer, activePlanId]
+  );
+
   // 5b. Render saved tactical drawings + live draft preview (Squad / Iron Nest style)
   useEffect(() => {
     const drawGroup = drawingsGroupRef.current;
     if (drawGroup) {
       drawGroup.clearLayers();
-      for (const d of drawings) {
-        if (activeLayer && d.layer_id !== activeLayer.id) continue;
+      for (const d of planDrawings) {
         if (!Array.isArray(d.points) || d.points.length < 2) continue;
 
         const isSel = selectedDrawing?.id === d.id;
@@ -830,8 +869,7 @@ export function TacticalMap({
       }
     }
   }, [
-    drawings,
-    activeLayer,
+    planDrawings,
     selectedDrawing,
     drawTool,
     draftPoints,
@@ -855,6 +893,7 @@ export function TacticalMap({
         .from('map_drawings')
         .insert({
           layer_id: activeLayer.id,
+          plan_id: activePlanId || null,
           kind: drawTool,
           label: drawLabel.trim(),
           color: drawColor,
@@ -897,12 +936,47 @@ export function TacticalMap({
     setClearAllOpen(false);
     if (!activeLayer) return;
     const supabase = createClient();
-    const { error } = await supabase
-      .from('map_drawings')
-      .delete()
-      .eq('layer_id', activeLayer.id);
+    let query = supabase.from('map_drawings').delete().eq('layer_id', activeLayer.id);
+    if (activePlanId) {
+      query = query.eq('plan_id', activePlanId);
+    } else {
+      query = query.is('plan_id', null);
+    }
+    const { error } = await query;
     if (!error) {
-      setDrawings([]);
+      setDrawings((prev) =>
+        prev.filter((d) => (activePlanId ? d.plan_id !== activePlanId : Boolean(d.plan_id)))
+      );
+      setSelectedDrawing(null);
+    }
+  }
+
+  async function handleCreatePlan(name?: string) {
+    setCreatePlanOpen(false);
+    const clean = (name || '').trim();
+    if (!clean) return;
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from('map_plans')
+      .insert({ name: clean, created_by: profile?.id ?? null })
+      .select('*')
+      .single();
+    if (!error && data) {
+      const created = data as MapPlan;
+      setPlans((prev) => [...prev, created]);
+      setActivePlanId(created.id);
+    }
+  }
+
+  async function confirmDeletePlan() {
+    setDeletePlanOpen(false);
+    if (!activePlanId) return;
+    const supabase = createClient();
+    const { error } = await supabase.from('map_plans').delete().eq('id', activePlanId);
+    if (!error) {
+      setPlans((prev) => prev.filter((p) => p.id !== activePlanId));
+      setDrawings((prev) => prev.filter((d) => d.plan_id !== activePlanId));
+      setActivePlanId('');
       setSelectedDrawing(null);
     }
   }
@@ -1109,6 +1183,48 @@ export function TacticalMap({
             </span>
           </div>
 
+          {/* Operation Plan Selector (Squad/Iron Nest Tactical Layers) */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500">
+              <span>План операции (слой рисунков)</span>
+              <span>{planDrawings.length} эл.</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <CustomSelect
+                className="flex-1"
+                value={activePlanId}
+                onChange={(v) => {
+                  setActivePlanId(v);
+                  setSelectedDrawing(null);
+                }}
+                options={[
+                  { value: '', label: 'Общий слой' },
+                  ...plans.map((p) => ({ value: p.id, label: p.name })),
+                ]}
+              />
+              {canPlace && (
+                <button
+                  type="button"
+                  onClick={() => setCreatePlanOpen(true)}
+                  className="btn-secondary p-2 text-neutral-300 hover:text-white shrink-0 cursor-pointer"
+                  title="Создать план операции"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              )}
+              {activePlanId && canModerateAll && (
+                <button
+                  type="button"
+                  onClick={() => setDeletePlanOpen(true)}
+                  className="btn-secondary p-2 text-neutral-400 hover:text-white shrink-0 cursor-pointer"
+                  title="Удалить текущий план"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+
           {canPlace && (
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -1255,12 +1371,12 @@ export function TacticalMap({
                 );
               })}
 
-              {canModerateAll && drawings.length > 0 && (
+              {canModerateAll && planDrawings.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setClearAllOpen(true)}
                   className="px-2.5 py-1.5 rounded-full text-xs font-mono text-neutral-400 hover:text-white hover:bg-white/[0.08] flex items-center gap-1 transition-colors cursor-pointer"
-                  title="Очистить все рисунки"
+                  title="Очистить рисунки текущего плана"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -1793,11 +1909,30 @@ export function TacticalMap({
 
       <ConfirmDialog
         open={clearAllOpen}
-        title="Очистить все рисунки на карте?"
-        description="Все стрелки, линии, границы, круги и карандашные пометки будут удалены у всех участников."
-        confirmLabel="Очистить всё"
+        title="Очистить рисунки этого плана?"
+        description="Все стрелки, линии, границы, круги и карандашные пометки в выбранном плане будут удалены."
+        confirmLabel="Очистить"
         onConfirm={confirmClearAllDrawings}
         onCancel={() => setClearAllOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={createPlanOpen}
+        title="Новый план операции"
+        description="Создайте отдельный слой для стрелок и границ (например: «Оборона нефти» или «Штурм аэродрома»)."
+        confirmLabel="Создать план"
+        inputMode={{ placeholder: 'Название плана операции', type: 'text', minLength: 2 }}
+        onConfirm={(val) => void handleCreatePlan(val)}
+        onCancel={() => setCreatePlanOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={deletePlanOpen}
+        title="Удалить выбранный план операции?"
+        description="План и все рисунки внутри него будут удалены без возможности восстановления."
+        confirmLabel="Удалить план"
+        onConfirm={confirmDeletePlan}
+        onCancel={() => setDeletePlanOpen(false)}
       />
     </div>
   );

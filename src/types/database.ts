@@ -5,6 +5,7 @@ export interface RankPermissions {
   map_manage_layers: boolean;
   transport_manage: boolean;
   transport_approve: boolean;
+  manage_operations: boolean;
   personnel_promote: boolean;
   personnel_awards: boolean;
   manage_formations: boolean;
@@ -121,9 +122,18 @@ export interface MapMarker {
 
 export type DrawingKind = 'arrow' | 'line' | 'polygon' | 'circle' | 'freehand';
 
+export interface MapPlan {
+  id: string;
+  name: string;
+  description: string;
+  created_by: string | null;
+  created_at: string;
+}
+
 export interface MapDrawing {
   id: string;
   layer_id: string;
+  plan_id: string | null;
   kind: DrawingKind;
   label: string;
   color: string;
@@ -131,6 +141,30 @@ export interface MapDrawing {
   points: [number, number][];
   created_by: string | null;
   created_at: string;
+}
+
+export type OperationPriority = 'low' | 'normal' | 'high' | 'critical';
+export type OperationStatus = 'pending' | 'in_progress' | 'completed' | 'failed';
+
+export interface OperationOrder {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  priority: OperationPriority;
+  status: OperationStatus;
+  assigned_formation_id: string | null;
+  assigned_profile_id: string | null;
+  vehicle_id: string | null;
+  target_marker_id: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  assigned_formation?: Formation | null;
+  assigned_profile?: Pick<Profile, 'id' | 'minecraft_nick' | 'callsign'> | null;
+  vehicle?: Pick<Vehicle, 'id' | 'hull_number' | 'name' | 'status'> | null;
+  target_marker?: Pick<MapMarker, 'id' | 'title' | 'coord_x' | 'coord_y' | 'coord_z'> | null;
+  creator?: Pick<Profile, 'id' | 'minecraft_nick' | 'callsign'> | null;
 }
 
 export type VehicleType = 'ground' | 'air' | 'sea' | 'rail';

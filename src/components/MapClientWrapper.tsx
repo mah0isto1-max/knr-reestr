@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import type { MapDrawing, MapLayer, MapMarker, Rank } from '@/types/database';
+import type { MapDrawing, MapLayer, MapMarker, MapPlan, Rank } from '@/types/database';
 
 const TacticalMapDynamic = dynamic(
   () => import('@/components/TacticalMap').then((mod) => mod.TacticalMap),
@@ -19,6 +19,7 @@ export function MapClientWrapper(props: {
   initialLayers: MapLayer[];
   initialMarkers: MapMarker[];
   initialDrawings: MapDrawing[];
+  initialPlans: MapPlan[];
   ranks: Rank[];
 }) {
   return <TacticalMapDynamic {...props} />;

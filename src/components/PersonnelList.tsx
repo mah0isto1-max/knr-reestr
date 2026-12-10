@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Search, ArrowUpRight } from 'lucide-react';
+import { Search, ArrowUpRight, List, GitFork } from 'lucide-react';
 import type { Formation, PersonnelStatus, Profile, Rank } from '@/types/database';
 import { PERSONNEL_STATUS_META, getMinecraftAvatarUrl } from '@/lib/constants';
 import { CustomSelect } from '@/components/CustomSelect';
@@ -16,6 +16,7 @@ interface PersonnelListProps {
 
 export function PersonnelList({ profiles, ranks, formations }: PersonnelListProps) {
   const { onlineUserIds } = useAuth();
+  const [viewMode, setViewMode] = useState<'table' | 'tree'>('table');
   const [search, setSearch] = useState('');
   const [rankFilter, setRankFilter] = useState<string>('all');
   const [formationFilter, setFormationFilter] = useState<string>('all');
@@ -68,6 +69,30 @@ export function PersonnelList({ profiles, ranks, formations }: PersonnelListProp
           </h1>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          <div className="inline-flex gap-1 p-1 rounded-full bg-white/[0.04] border border-white/[0.08]">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`px-3 py-1 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                viewMode === 'table'
+                  ? 'bg-white text-black'
+                  : 'text-neutral-400 hover:text-white'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" /> Таблица
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('tree')}
+              className={`px-3 py-1 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                viewMode === 'tree'
+                  ? 'bg-white text-black'
+                  : 'text-neutral-400 hover:text-white'
+              }`}
+            >
+              <GitFork className="w-3.5 h-3.5" /> Дерево командования
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => setOnlyOnline((v) => !v)}
@@ -84,10 +109,10 @@ export function PersonnelList({ profiles, ranks, formations }: PersonnelListProp
                   : 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
               }`}
             />
-            Онлайн на сайте: {onlineCount}
+            Онлайн: {onlineCount}
           </button>
           <div className="mono-pill">
-            Показано {filtered.length} из {profiles.length}
+            {filtered.length} / {profiles.length}
           </div>
         </div>
       </div>
@@ -145,8 +170,15 @@ export function PersonnelList({ profiles, ranks, formations }: PersonnelListProp
         />
       </div>
 
-      {/* Monochrome Table */}
-      <div className="panel overflow-hidden">
+      {viewMode === 'tree' ? (
+        <CommandHierarchyTree
+          profiles={filtered}
+          allProfilesById={profileById}
+          onlineUserIds={onlineUserIds}
+        />
+      ) : (
+        /* Monochrome Table */
+        <div className="panel overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -282,6 +314,137 @@ export function PersonnelList({ profiles, ranks, formations }: PersonnelListProp
             </tbody>
           </table>
         </div>
+      </div>
+      )}
+    </div>
+  );
+}
+
+function CommandHierarchyTree({
+  profiles,
+  allProfilesById,
+  onlineUserIds,
+}: {
+  profiles: Profile[];
+  allProfilesById: Record<string, Profile>;
+  onlineUserIds: Set<string>;
+}) {
+  const { roots, childrenMap } = useMemo(() => {
+    const idSet = new Set(profiles.map((p) => p.id));
+    const cMap: Record<string, Profile[]> = {};
+    const rList: Profile[] = [];
+
+    for (const p of profiles) {
+      if (p.commander_id && idSet.has(p.commander_id) && p.commander_id !== p.id) {
+        if (!cMap[p.commander_id]) cMap[p.commander_id] = [];
+        cMap[p.commander_id].push(p);
+      } else {
+        rList.push(p);
+      }
+    }
+    return { roots: rList, childrenMap: cMap };
+  }, [profiles]);
+
+  function renderBranch(node: Profile, depth: number, visited: Set<string>) {
+    if (visited.has(node.id)) return null;
+    const nextVisited = new Set(visited);
+    nextVisited.add(node.id);
+
+    const subs = childrenMap[node.id] ?? [];
+    const isOnline = onlineUserIds.has(node.id);
+    const deputy = node.deputy_id ? allProfilesById[node.deputy_id] : null;
+
+    return (
+      <div key={node.id} className={depth > 0 ? 'relative pl-6 sm:pl-9 pt-3' : 'pt-2'}>
+        {depth > 0 && (
+          <>
+            <span
+              aria-hidden="true"
+              className="absolute left-2 sm:left-3.5 top-0 bottom-0 w-px bg-white/15"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute left-2 sm:left-3.5 top-9 w-4 sm:w-5 h-px bg-white/20"
+            />
+          </>
+        )}
+
+        <Link
+          href={`/personnel/${node.id}`}
+          className="inline-flex flex-wrap sm:flex-nowrap items-center justify-between gap-4 p-3.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.1] hover:border-white/25 transition-colors min-w-[260px] max-w-xl w-full"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="relative shrink-0">
+              <img
+                src={getMinecraftAvatarUrl(node.minecraft_nick, 40)}
+                alt={node.minecraft_nick}
+                className="w-10 h-10 rounded-lg grayscale contrast-110 border border-white/15"
+              />
+              <span
+                className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#0e0e10] ${
+                  isOnline
+                    ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                    : 'bg-neutral-600'
+                }`}
+              />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-medium text-white flex items-center gap-2">
+                <span className="truncate">{node.minecraft_nick}</span>
+                {node.callsign && (
+                  <span className="text-xs font-mono text-neutral-400">
+                    «{node.callsign}»
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] font-mono text-neutral-500 mt-0.5 truncate">
+                {node.formation ? node.formation.name : 'Без формирования'}
+                {deputy ? ` · Зам: ${deputy.minecraft_nick}` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="mono-pill text-white text-[10px]">
+              {node.rank?.name || 'Без звания'}
+            </span>
+            {subs.length > 0 && (
+              <span className="text-[10px] font-mono text-neutral-500">
+                ↓ {subs.length}
+              </span>
+            )}
+          </div>
+        </Link>
+
+        {subs.length > 0 && (
+          <div className="space-y-1">
+            {subs.map((child) => renderBranch(child, depth + 1, nextVisited))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (roots.length === 0) {
+    return (
+      <div className="panel p-12 text-center text-xs font-mono text-neutral-500">
+        Нет бойцов для отображения дерева.
+      </div>
+    );
+  }
+
+  return (
+    <div className="panel p-6 space-y-5 overflow-x-auto">
+      <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+        <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
+          Схема подчинения (Оргструктура КНР)
+        </div>
+        <span className="text-[11px] font-mono text-neutral-500">
+          Строится автоматически по полю «Непосредственный командир»
+        </span>
+      </div>
+      <div className="space-y-5">
+        {roots.map((root) => renderBranch(root, 0, new Set()))}
       </div>
     </div>
   );
