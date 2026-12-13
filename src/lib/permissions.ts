@@ -8,6 +8,7 @@ export const DEFAULT_PERMISSIONS: RankPermissions = {
   map_manage_layers: false,
   transport_manage: false,
   transport_approve: false,
+  grants_approve: false,
   personnel_promote: false,
   personnel_awards: false,
   manage_formations: false,
@@ -43,6 +44,10 @@ export const PERMISSION_LABELS: Record<PermissionKey, { label: string; hint: str
   transport_approve: {
     label: 'Заявки на транспорт',
     hint: 'Одобрение и отклонение заявок бойцов на регистрацию техники',
+  },
+  grants_approve: {
+    label: 'Одобрение грантов',
+    hint: 'Рассмотрение, одобрение и отклонение проектов в разделе «Гранты»',
   },
   personnel_promote: {
     label: 'Повышение / понижение',

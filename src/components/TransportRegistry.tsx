@@ -1,7 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import {
   Plus,
@@ -113,6 +114,7 @@ export function TransportRegistry({
   markers,
   mapLayer,
 }: TransportRegistryProps) {
+  const router = useRouter();
   const { profile: actor } = useAuth();
   const canManage = hasPermission(actor, 'transport_manage');
   const canApprove =
@@ -122,6 +124,47 @@ export function TransportRegistry({
   const [vehicles, setVehicles] = useState<Vehicle[]>(initialVehicles);
   const [applications, setApplications] =
     useState<VehicleApplication[]>(initialApplications);
+
+  // Always load fresh vehicles & applications on mount so Next.js client cache never hides newly added items
+  useEffect(() => {
+    let cancelled = false;
+    const supabase = createClient();
+    async function loadFresh() {
+      const [{ data: freshVehicles }, { data: freshApps }] = await Promise.all([
+        supabase
+          .from('vehicles')
+          .select(
+            `
+              *,
+              engineer:profiles!vehicles_engineer_id_fkey(id, minecraft_nick, callsign),
+              assigned_profile:profiles!vehicles_assigned_profile_id_fkey(id, minecraft_nick, callsign),
+              crew_formation:formations(*),
+              home_marker:map_markers(id, title, coord_x, coord_y, coord_z, layer_id)
+            `
+          )
+          .order('updated_at', { ascending: false }),
+        supabase
+          .from('vehicle_applications')
+          .select(
+            `
+              *,
+              submitter:profiles!vehicle_applications_submitted_by_fkey(id, minecraft_nick, callsign),
+              reviewer:profiles!vehicle_applications_reviewed_by_fkey(id, minecraft_nick, callsign),
+              crew_formation:formations(*),
+              home_marker:map_markers(id, title, coord_x, coord_y, coord_z, layer_id)
+            `
+          )
+          .order('created_at', { ascending: false }),
+      ]);
+      if (cancelled) return;
+      if (freshVehicles) setVehicles(freshVehicles as Vehicle[]);
+      if (freshApps) setApplications(freshApps as VehicleApplication[]);
+    }
+    void loadFresh();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -333,6 +376,7 @@ export function TransportRegistry({
         setEditorMode(null);
         setViewTab('applications');
         flashNotice('Заявка на регистрацию техники отправлена на рассмотрение.');
+        router.refresh();
         return;
       }
 
@@ -395,6 +439,7 @@ export function TransportRegistry({
       }
 
       setEditorMode(null);
+      router.refresh();
     } finally {
       setSaving(false);
     }
@@ -467,6 +512,7 @@ export function TransportRegistry({
         )
       );
       flashNotice(`Заявка «${app.hull_number} ${app.name}» одобрена и добавлена в реестр.`);
+      router.refresh();
     }
   }
 
@@ -513,6 +559,7 @@ export function TransportRegistry({
     const { error: delErr } = await supabase.from('vehicles').delete().eq('id', v.id);
     if (!delErr) {
       setVehicles((prev) => prev.filter((item) => item.id !== v.id));
+      router.refresh();
     }
   }
 

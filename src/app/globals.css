@@ -7,6 +7,7 @@
 }
 
 :root {
+  color-scheme: dark only;
   --bg-base: #070708;
   --bg-surface: #101012;
   --bg-elevated: #161619;
@@ -21,6 +22,7 @@
 }
 
 html {
+  color-scheme: dark only;
   background-color: var(--bg-base);
   color: var(--text-primary);
   font-size: 17px;

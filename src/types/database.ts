@@ -6,6 +6,7 @@ export interface RankPermissions {
   map_manage_layers: boolean;
   transport_manage: boolean;
   transport_approve: boolean;
+  grants_approve: boolean;
   personnel_promote: boolean;
   personnel_awards: boolean;
   manage_formations: boolean;
@@ -236,4 +237,20 @@ export interface VehicleApplication {
   reviewer?: Pick<Profile, 'id' | 'minecraft_nick' | 'callsign'> | null;
   crew_formation?: Formation | null;
   home_marker?: Pick<MapMarker, 'id' | 'title' | 'coord_x' | 'coord_y' | 'coord_z' | 'layer_id'> | null;
+}
+
+export interface GrantProject {
+  id: string;
+  title: string;
+  summary: string;
+  description: string;
+  requested_resources: string;
+  image_url: string;
+  submitted_by: string | null;
+  status: ApplicationStatus;
+  review_comment: string;
+  reviewed_by: string | null;
+  created_at: string;
+  submitter?: Pick<Profile, 'id' | 'minecraft_nick' | 'callsign'> | null;
+  reviewer?: Pick<Profile, 'id' | 'minecraft_nick' | 'callsign'> | null;
 }
