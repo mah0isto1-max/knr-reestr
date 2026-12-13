@@ -990,12 +990,12 @@ export function TransportRegistry({
 
         return (
           <div
-            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto"
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) setViewingVehicle(null);
             }}
           >
-            <div className="panel-elevated w-full max-w-3xl overflow-hidden my-8">
+            <div className="panel-elevated w-full max-w-3xl overflow-hidden my-6">
               <div className="bg-[#08080a] border-b border-white/[0.08] relative">
                 <div className="h-72 sm:h-80 flex items-center justify-center p-3 mono-hatch-subtle relative">
                   {activePhoto ? (
@@ -1163,10 +1163,15 @@ export function TransportRegistry({
 
       {/* CREATE/EDIT VEHICLE OR SUBMIT APPLICATION MODAL */}
       {editorMode && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setEditorMode(null);
+          }}
+        >
           <form
             onSubmit={handleSave}
-            className="panel-elevated w-full max-w-2xl p-6 space-y-4 my-8"
+            className="panel-elevated w-full max-w-2xl p-6 space-y-4 my-6"
           >
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
               <h2 className="text-xs font-mono uppercase tracking-[0.16em] text-white">
