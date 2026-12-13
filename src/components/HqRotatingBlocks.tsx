@@ -21,31 +21,31 @@ function getWrappedSlice<T>(items: T[], start: number, pageSize: number): T[] {
   return result;
 }
 
-function useRotatingPage(totalItems: number, pageSize: number, intervalMs: number) {
+function useCarouselPage(
+  totalItems: number,
+  pageSize: number,
+  autoRotateMs: number | null
+) {
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const [page, setPage] = useState(0);
-  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
-    if (totalPages <= 1 || paused) return;
+    if (!autoRotateMs || totalPages <= 1) return;
     const id = setInterval(() => {
       setPage((prev) => (prev + 1) % totalPages);
-    }, intervalMs);
+    }, autoRotateMs);
     return () => clearInterval(id);
-  }, [totalPages, paused, intervalMs]);
+  }, [totalPages, autoRotateMs]);
 
   const safePage = page % totalPages;
   const start = safePage * pageSize;
-  const end = start + pageSize;
 
   return {
     page: safePage,
     totalPages,
     start,
-    end,
     next: () => setPage((p) => (p + 1) % totalPages),
     prev: () => setPage((p) => (p - 1 + totalPages) % totalPages),
-    setPaused,
   };
 }
 
@@ -93,15 +93,11 @@ export function RotatingFormationsCard({
   formations: Formation[];
   profiles: { id: string; minecraft_nick: string; formation_id: string | null }[];
 }) {
-  const pager = useRotatingPage(formations.length, 5, 7000);
+  const pager = useCarouselPage(formations.length, 5, null);
   const visible = getWrappedSlice(formations, pager.start, 5);
 
   return (
-    <div
-      className="panel p-6 lg:col-span-5 space-y-5"
-      onMouseEnter={() => pager.setPaused(true)}
-      onMouseLeave={() => pager.setPaused(false)}
-    >
+    <div className="panel p-6 lg:col-span-5 space-y-5">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
           Формирования и укомплектованность
@@ -209,15 +205,11 @@ export function RotatingVehiclesCard({
   trialsVehicles: number;
   defectVehicles: number;
 }) {
-  const pager = useRotatingPage(vehicles.length, 2, 6000);
+  const pager = useCarouselPage(vehicles.length, 2, 5500);
   const visible = getWrappedSlice(vehicles, pager.start, 2);
 
   return (
-    <div
-      className="panel p-6 lg:col-span-7 space-y-5 flex flex-col"
-      onMouseEnter={() => pager.setPaused(true)}
-      onMouseLeave={() => pager.setPaused(false)}
-    >
+    <div className="panel p-6 lg:col-span-7 space-y-5 flex flex-col">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
           Контроль техники, испытания и допуск к БЗ
@@ -356,15 +348,11 @@ export function RotatingMarkersCard({
     description: string;
   }[];
 }) {
-  const pager = useRotatingPage(markers.length, 5, 6500);
+  const pager = useCarouselPage(markers.length, 5, null);
   const visible = getWrappedSlice(markers, pager.start, 5);
 
   return (
-    <div
-      className="panel p-6 lg:col-span-5 space-y-4"
-      onMouseEnter={() => pager.setPaused(true)}
-      onMouseLeave={() => pager.setPaused(false)}
-    >
+    <div className="panel p-6 lg:col-span-5 space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
           Ключевые точки на карте
@@ -442,15 +430,11 @@ export function RotatingAwardsCard({
       | null;
   }[];
 }) {
-  const pager = useRotatingPage(awards.length, 5, 7500);
+  const pager = useCarouselPage(awards.length, 5, null);
   const visible = getWrappedSlice(awards, pager.start, 5);
 
   return (
-    <div
-      className="panel p-6 lg:col-span-4 space-y-4"
-      onMouseEnter={() => pager.setPaused(true)}
-      onMouseLeave={() => pager.setPaused(false)}
-    >
+    <div className="panel p-6 lg:col-span-4 space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
           Награды и взыскания

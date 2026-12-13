@@ -407,7 +407,7 @@ export function AdminPanel({
     <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-10 space-y-6">
       <div className="space-y-1.5">
         <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-neutral-500">
-          Орган управления (ОГ)
+          Орган управления
         </div>
         <h1 className="text-3xl sm:text-4xl font-medium tracking-[-0.03em] text-white">
           Панель управления
@@ -472,7 +472,7 @@ export function AdminPanel({
                 required
                 value={accUsername}
                 onChange={(e) => setAccUsername(e.target.value)}
-                placeholder="Логин (латиница) *"
+                placeholder="Логин *"
                 className="tactical-input font-mono"
               />
               <input
@@ -481,7 +481,7 @@ export function AdminPanel({
                 minLength={6}
                 value={accPassword}
                 onChange={(e) => setAccPassword(e.target.value)}
-                placeholder="Пароль (от 6 симв.) *"
+                placeholder="Пароль *"
                 className="tactical-input font-mono"
               />
               <input
@@ -614,7 +614,7 @@ export function AdminPanel({
                 required
                 value={newRankOrder}
                 onChange={(e) => setNewRankOrder(e.target.value)}
-                placeholder="Ранг (1..100)"
+                placeholder="Ранг"
                 className="tactical-input font-mono"
               />
               <input
@@ -837,7 +837,7 @@ export function AdminPanel({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="block text-[10px] font-mono uppercase text-neutral-500 mb-1">
-                    Min X (Запад)
+                    Min X
                   </label>
                   <input
                     type="number"
@@ -850,7 +850,7 @@ export function AdminPanel({
                 </div>
                 <div>
                   <label className="block text-[10px] font-mono uppercase text-neutral-500 mb-1">
-                    Max X (Восток)
+                    Max X
                   </label>
                   <input
                     type="number"
@@ -863,7 +863,7 @@ export function AdminPanel({
                 </div>
                 <div>
                   <label className="block text-[10px] font-mono uppercase text-neutral-500 mb-1">
-                    Min Z (Север)
+                    Min Z
                   </label>
                   <input
                     type="number"
@@ -876,7 +876,7 @@ export function AdminPanel({
                 </div>
                 <div>
                   <label className="block text-[10px] font-mono uppercase text-neutral-500 mb-1">
-                    Max Z (Юг)
+                    Max Z
                   </label>
                   <input
                     type="number"

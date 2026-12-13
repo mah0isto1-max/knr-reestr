@@ -1188,7 +1188,7 @@ export function TacticalMap({
           {/* Operation Plan Selector (Squad/Iron Nest Tactical Layers) */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500">
-              <span>План операции (слой рисунков)</span>
+              <span>План операции</span>
               <span>{planDrawings.length} эл.</span>
             </div>
             <div className="flex items-center gap-1.5">
@@ -1438,7 +1438,7 @@ export function TacticalMap({
                   type="text"
                   value={drawLabel}
                   onChange={(e) => setDrawLabel(e.target.value)}
-                  placeholder="Подпись (необяз.)"
+                  placeholder="Подпись"
                   className="bg-transparent text-xs text-white placeholder:text-neutral-500 focus:outline-none w-36 font-mono"
                 />
                 <span className="text-[11px] font-mono text-neutral-400">
@@ -1709,13 +1709,13 @@ export function TacticalMap({
               </div>
               <div className="min-w-0">
                 <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                  Видимость (Секретность)
+                  Видимость
                 </label>
                 <CustomSelect
                   value={formMinRank}
                   onChange={setFormMinRank}
                   options={[
-                    { value: '0', label: 'Обычная (видят все)' },
+                    { value: '0', label: 'Обычная' },
                     ...ranks
                       .filter((r) => r.rank_order <= myRankOrder)
                       .map((r) => ({
@@ -1837,7 +1837,7 @@ export function TacticalMap({
           {/* Duration Pills */}
           <div className="space-y-1">
             <div className="text-[10px] font-mono uppercase text-neutral-500">
-              Длительность (видят все)
+              Длительность
             </div>
             <div className="grid grid-cols-5 gap-1">
               {PING_DURATIONS.map((d) => {
@@ -1921,7 +1921,7 @@ export function TacticalMap({
       <ConfirmDialog
         open={createPlanOpen}
         title="Новый план операции"
-        description="Создайте отдельный слой для стрелок и границ (например: «Оборона нефти» или «Штурм аэродрома»)."
+        description="Создайте отдельный план для стрелок и границ."
         confirmLabel="Создать план"
         inputMode={{ placeholder: 'Название плана операции', type: 'text', minLength: 2 }}
         onConfirm={(val) => void handleCreatePlan(val)}

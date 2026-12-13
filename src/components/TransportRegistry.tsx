@@ -1410,7 +1410,7 @@ export function TransportRegistry({
 
                 <div className="space-y-2.5">
                   <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400">
-                    Фотографии техники (можно загрузить несколько)
+                    Фотографии техники
                   </label>
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input
@@ -1538,7 +1538,7 @@ export function TransportRegistry({
             ? `Отклонить заявку «${rejectTarget.hull_number} ${rejectTarget.name}»?`
             : ''
         }
-        description="Укажите причину отклонения (необязательно)."
+        description="Укажите причину отклонения."
         confirmLabel="Отклонить"
         inputMode={{ placeholder: 'Причина отклонения...', type: 'text', minLength: 0 }}
         onConfirm={confirmRejectApplication}
@@ -1621,7 +1621,7 @@ function GroundTrialsForm({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
         <div>
           <div className="text-[11px] font-mono uppercase tracking-[0.15em] text-white font-medium">
-            Проверка испытаний (наземная техника)
+            Проверка испытаний
           </div>
           <div className="text-[11px] text-neutral-500 mt-0.5">
             Показатели ходовых и конструкционных испытаний
@@ -1660,7 +1660,7 @@ function GroundTrialsForm({
           </div>
           <div>
             <label className="block text-[10px] font-mono text-neutral-400 mb-1">
-              На пересечённой местности (2–6 блоков)
+              На пересечённой местности
             </label>
             <input
               type="text"
@@ -1703,7 +1703,7 @@ function GroundTrialsForm({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300 mb-1">
-            3. Высота отвесной стены (блоки)
+            3. Высота отвесной стены
           </div>
           <input
             type="text"
@@ -1715,7 +1715,7 @@ function GroundTrialsForm({
         </div>
         <div>
           <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300 mb-1">
-            5. Длина и угол возвышения (м / °)
+            5. Длина и угол возвышения
           </div>
           <input
             type="text"
@@ -1803,7 +1803,7 @@ function GroundTrialsDetails({
     return (
       <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.08]">
         <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500 mb-1">
-          Протокол испытаний (наземная техника)
+          Протокол испытаний
         </div>
         <div className="text-xs font-mono text-neutral-500">
           Данные испытаний ещё не заполнены.
@@ -1818,7 +1818,7 @@ function GroundTrialsDetails({
     <div className="p-4 rounded-xl bg-white/[0.025] border border-white/[0.1] space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
         <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-white">
-          Протокол испытаний (наземная техника)
+          Протокол испытаний
         </div>
         <span
           className={`px-2 py-0.5 rounded-full font-mono text-[10px] ${

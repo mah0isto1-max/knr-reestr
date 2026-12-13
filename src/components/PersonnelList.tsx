@@ -437,7 +437,7 @@ function CommandHierarchyTree({
     <div className="panel p-6 space-y-5 overflow-x-auto">
       <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
         <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
-          Схема подчинения (Оргструктура КНР)
+          Схема подчинения
         </div>
         <span className="text-[11px] font-mono text-neutral-500">
           Строится автоматически по полю «Непосредственный командир»
