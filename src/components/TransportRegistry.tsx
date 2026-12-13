@@ -1161,7 +1161,7 @@ export function TransportRegistry({
         );
       })()}
 
-      {/* CREATE/EDIT VEHICLE OR SUBMIT APPLICATION MODAL */}
+      {/* CREATE/EDIT VEHICLE OR SUBMIT APPLICATION MODAL (Wide Landscape 2-Column Layout) */}
       {editorMode && (
         <div
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto"
@@ -1171,7 +1171,9 @@ export function TransportRegistry({
         >
           <form
             onSubmit={handleSave}
-            className="panel-elevated w-full max-w-2xl p-6 space-y-4 my-6"
+            className={`panel-elevated w-full p-6 space-y-5 my-6 ${
+              type === 'ground' ? 'max-w-6xl' : 'max-w-3xl'
+            }`}
           >
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
               <h2 className="text-xs font-mono uppercase tracking-[0.16em] text-white">
@@ -1196,270 +1198,288 @@ export function TransportRegistry({
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                  Бортовой номер *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={hullNumber}
-                  onChange={(e) => setHullNumber(e.target.value)}
-                  placeholder="ОМЗ-7Б3"
-                  className="tactical-input w-full font-mono"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                  Название *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Танк ОМЗ-7б3"
-                  className="tactical-input w-full"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="min-w-0">
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                  Тип
-                </label>
-                <CustomSelect
-                  value={type}
-                  onChange={(v) => setType(v as VehicleType)}
-                  options={(Object.keys(VEHICLE_TYPE_META) as VehicleType[]).map((t) => ({
-                    value: t,
-                    label: VEHICLE_TYPE_META[t].label,
-                  }))}
-                />
-              </div>
-
-              {editorMode === 'vehicle' && (
-                <div className="min-w-0">
-                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                    Статус допуска к БЗ
-                  </label>
-                  <CustomSelect
-                    value={status}
-                    onChange={(v) => setStatus(v as VehicleStatus)}
-                    options={(Object.keys(VEHICLE_STATUS_META) as VehicleStatus[]).map((s) => ({
-                      value: s,
-                      label: VEHICLE_STATUS_META[s].label,
-                    }))}
-                  />
+            <div
+              className={
+                type === 'ground'
+                  ? 'grid grid-cols-1 lg:grid-cols-12 gap-6 items-start'
+                  : 'space-y-4'
+              }
+            >
+              {/* Left Column: Core Vehicle Details */}
+              <div className={type === 'ground' ? 'lg:col-span-6 space-y-4' : 'space-y-4'}>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                      Бортовой номер *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={hullNumber}
+                      onChange={(e) => setHullNumber(e.target.value)}
+                      placeholder="ОМЗ-7Б3"
+                      className="tactical-input w-full font-mono"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                      Название *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Танк ОМЗ-7б3"
+                      className="tactical-input w-full"
+                    />
+                  </div>
                 </div>
-              )}
 
-              <div className={`min-w-0 ${editorMode === 'application' ? 'sm:col-span-2' : ''}`}>
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                  Профиль БЗ
-                </label>
-                <input
-                  type="text"
-                  value={roleBz}
-                  onChange={(e) => setRoleBz(e.target.value)}
-                  placeholder="Штурм, ПВО, разведка"
-                  className="tactical-input w-full"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="min-w-0">
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                  Формирование
-                </label>
-                <CustomSelect
-                  value={crewFormationId}
-                  onChange={setCrewFormationId}
-                  searchable
-                  options={[
-                    { value: '', label: 'Не назначено' },
-                    ...formations.map((f) => ({
-                      value: f.id,
-                      label: f.name,
-                      sublabel: `до ${f.max_members} бойцов`,
-                    })),
-                  ]}
-                />
-              </div>
-
-              {editorMode === 'vehicle' && (
-                <>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="min-w-0">
                     <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                      Ответственный
+                      Тип
                     </label>
-                    <PlayerPicker
-                      players={profiles}
-                      value={assignedProfileId}
-                      onChange={setAssignedProfileId}
-                      placeholder="Выберите ответственного"
+                    <CustomSelect
+                      value={type}
+                      onChange={(v) => setType(v as VehicleType)}
+                      options={(Object.keys(VEHICLE_TYPE_META) as VehicleType[]).map((t) => ({
+                        value: t,
+                        label: VEHICLE_TYPE_META[t].label,
+                      }))}
                     />
                   </div>
-                  <div className="min-w-0">
-                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                      Инженер
-                    </label>
-                    <PlayerPicker
-                      players={profiles}
-                      value={engineerId}
-                      onChange={setEngineerId}
-                      placeholder="Выберите инженера"
-                    />
-                  </div>
-                </>
-              )}
 
-              <div className="min-w-0">
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                  Точка базирования на карте
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setMapPickerOpen(true)}
-                  className="tactical-input w-full min-w-0 flex items-center justify-between gap-2 text-left hover:border-white/35 transition-colors cursor-pointer"
-                >
-                  <span className="flex items-center gap-2 min-w-0 flex-1">
-                    <MapPin className="w-4 h-4 text-white shrink-0" />
-                    {(() => {
-                      const sel = markers.find((m) => m.id === homeMarkerId);
-                      return sel ? (
-                        <span className="text-sm text-white truncate">
-                          {sel.title} ({sel.coord_x}, {sel.coord_z})
-                        </span>
-                      ) : (
-                        <span className="text-sm text-neutral-400 truncate">
-                          Выбрать на карте
-                        </span>
-                      );
-                    })()}
-                  </span>
-                  {homeMarkerId && (
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setHomeMarkerId('');
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.stopPropagation();
-                          setHomeMarkerId('');
-                        }
-                      }}
-                      className="p-0.5 rounded hover:bg-white/10 text-neutral-400 hover:text-white shrink-0"
-                      title="Убрать точку"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </span>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                  Описание
-                </label>
-                <textarea
-                  rows={3}
-                  value={trialNotes}
-                  onChange={(e) => setTrialNotes(e.target.value)}
-                  placeholder="Характеристики, особенности, вооружение..."
-                  className="tactical-input w-full"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                  Заметки
-                </label>
-                <textarea
-                  rows={3}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Ремонт, обслуживание, замечания экипажа..."
-                  className="tactical-input w-full"
-                />
-              </div>
-            </div>
-
-            {type === 'ground' && (
-              <GroundTrialsForm value={groundTrials} onChange={setGroundTrials} />
-            )}
-
-            <div className="space-y-2.5">
-              <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400">
-                Фотографии техники (можно загрузить несколько)
-              </label>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  type="text"
-                  value={imageUrlInput}
-                  onChange={(e) => setImageUrlInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleAddImageUrl();
-                    }
-                  }}
-                  placeholder="Вставьте URL и нажмите «+» или выберите файлы →"
-                  className="tactical-input flex-1 font-mono text-xs"
-                />
-                <button
-                  type="button"
-                  onClick={handleAddImageUrl}
-                  disabled={!imageUrlInput.trim()}
-                  className="btn-secondary px-3 py-2 text-xs font-mono disabled:opacity-40 cursor-pointer shrink-0"
-                >
-                  + URL
-                </button>
-                <label className="btn-secondary px-3.5 py-2 text-xs font-mono flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
-                  <Upload className="w-3.5 h-3.5" />
-                  {uploading ? 'Загрузка...' : 'Файлы'}
-                  <input
-                    type="file"
-                    multiple
-                    accept="image/*"
-                    onChange={handleImageUpload}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-
-              {imageUrls.length > 0 && (
-                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 pt-1">
-                  {imageUrls.map((src, idx) => (
-                    <div
-                      key={`${src}-${idx}`}
-                      className="relative h-20 rounded-xl bg-[#08080a] border border-white/12 p-1 flex items-center justify-center overflow-hidden group"
-                    >
-                      <img
-                        src={src}
-                        alt={`Фото ${idx + 1}`}
-                        className="max-w-full max-h-full object-contain rounded"
+                  {editorMode === 'vehicle' && (
+                    <div className="min-w-0">
+                      <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                        Статус допуска к БЗ
+                      </label>
+                      <CustomSelect
+                        value={status}
+                        onChange={(v) => setStatus(v as VehicleStatus)}
+                        options={(Object.keys(VEHICLE_STATUS_META) as VehicleStatus[]).map(
+                          (s) => ({
+                            value: s,
+                            label: VEHICLE_STATUS_META[s].label,
+                          })
+                        )}
                       />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setImageUrls((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/85 border border-white/25 text-white flex items-center justify-center hover:bg-white hover:text-black transition-colors cursor-pointer"
-                        title="Удалить фото"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
                     </div>
-                  ))}
+                  )}
+
+                  <div
+                    className={`min-w-0 ${editorMode === 'application' ? 'sm:col-span-2' : ''}`}
+                  >
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                      Профиль БЗ
+                    </label>
+                    <input
+                      type="text"
+                      value={roleBz}
+                      onChange={(e) => setRoleBz(e.target.value)}
+                      placeholder="Штурм, ПВО, разведка"
+                      className="tactical-input w-full"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="min-w-0">
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                      Формирование
+                    </label>
+                    <CustomSelect
+                      value={crewFormationId}
+                      onChange={setCrewFormationId}
+                      searchable
+                      options={[
+                        { value: '', label: 'Не назначено' },
+                        ...formations.map((f) => ({
+                          value: f.id,
+                          label: f.name,
+                          sublabel: `до ${f.max_members} бойцов`,
+                        })),
+                      ]}
+                    />
+                  </div>
+
+                  {editorMode === 'vehicle' && (
+                    <>
+                      <div className="min-w-0">
+                        <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                          Ответственный
+                        </label>
+                        <PlayerPicker
+                          players={profiles}
+                          value={assignedProfileId}
+                          onChange={setAssignedProfileId}
+                          placeholder="Выберите ответственного"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                          Инженер
+                        </label>
+                        <PlayerPicker
+                          players={profiles}
+                          value={engineerId}
+                          onChange={setEngineerId}
+                          placeholder="Выберите инженера"
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  <div className="min-w-0">
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                      Точка базирования на карте
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setMapPickerOpen(true)}
+                      className="tactical-input w-full min-w-0 flex items-center justify-between gap-2 text-left hover:border-white/35 transition-colors cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 min-w-0 flex-1">
+                        <MapPin className="w-4 h-4 text-white shrink-0" />
+                        {(() => {
+                          const sel = markers.find((m) => m.id === homeMarkerId);
+                          return sel ? (
+                            <span className="text-sm text-white truncate">
+                              {sel.title} ({sel.coord_x}, {sel.coord_z})
+                            </span>
+                          ) : (
+                            <span className="text-sm text-neutral-400 truncate">
+                              Выбрать на карте
+                            </span>
+                          );
+                        })()}
+                      </span>
+                      {homeMarkerId && (
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setHomeMarkerId('');
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.stopPropagation();
+                              setHomeMarkerId('');
+                            }
+                          }}
+                          className="p-0.5 rounded hover:bg-white/10 text-neutral-400 hover:text-white shrink-0"
+                          title="Убрать точку"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                      Описание
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={trialNotes}
+                      onChange={(e) => setTrialNotes(e.target.value)}
+                      placeholder="Характеристики, особенности, вооружение..."
+                      className="tactical-input w-full"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                      Заметки
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Ремонт, обслуживание, замечания экипажа..."
+                      className="tactical-input w-full"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400">
+                    Фотографии техники (можно загрузить несколько)
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={imageUrlInput}
+                      onChange={(e) => setImageUrlInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddImageUrl();
+                        }
+                      }}
+                      placeholder="Вставьте URL или загрузите файлы"
+                      className="tactical-input flex-1 font-mono text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddImageUrl}
+                      disabled={!imageUrlInput.trim()}
+                      className="btn-secondary px-3 py-2 text-xs font-mono disabled:opacity-40 cursor-pointer shrink-0"
+                    >
+                      + URL
+                    </button>
+                    <label className="btn-secondary px-3.5 py-2 text-xs font-mono flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
+                      <Upload className="w-3.5 h-3.5" />
+                      {uploading ? 'Загрузка...' : 'Файлы'}
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/*"
+                        onChange={handleImageUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+
+                  {imageUrls.length > 0 && (
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 pt-1">
+                      {imageUrls.map((src, idx) => (
+                        <div
+                          key={`${src}-${idx}`}
+                          className="relative h-20 rounded-xl bg-[#08080a] border border-white/12 p-1 flex items-center justify-center overflow-hidden group"
+                        >
+                          <img
+                            src={src}
+                            alt={`Фото ${idx + 1}`}
+                            className="max-w-full max-h-full object-contain rounded"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setImageUrls((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/85 border border-white/25 text-white flex items-center justify-center hover:bg-white hover:text-black transition-colors cursor-pointer"
+                            title="Удалить фото"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Right Column: Ground Vehicle Trials Protocol */}
+              {type === 'ground' && (
+                <div className="lg:col-span-6">
+                  <GroundTrialsForm value={groundTrials} onChange={setGroundTrials} />
                 </div>
               )}
             </div>
@@ -1547,6 +1567,46 @@ export function TransportRegistry({
   );
 }
 
+function MonoCheckbox({
+  checked,
+  onChange,
+  title,
+  subtitle,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  title: string;
+  subtitle?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!checked)}
+      className={`w-full text-left flex items-start gap-3 p-2.5 rounded-xl border transition-colors cursor-pointer ${
+        checked
+          ? 'bg-white/[0.07] border-white/30'
+          : 'bg-white/[0.02] border-white/[0.08] hover:border-white/20'
+      }`}
+    >
+      <span
+        className={`mt-0.5 w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+          checked
+            ? 'bg-white border-white text-black'
+            : 'bg-white/[0.04] border-white/25 text-transparent'
+        }`}
+      >
+        <Check className="w-3 h-3 stroke-[3]" />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-xs font-medium text-white leading-snug">{title}</span>
+        {subtitle && (
+          <span className="block text-[10px] text-neutral-500 mt-0.5">{subtitle}</span>
+        )}
+      </span>
+    </button>
+  );
+}
+
 function GroundTrialsForm({
   value,
   onChange,
@@ -1564,7 +1624,7 @@ function GroundTrialsForm({
             Проверка испытаний (наземная техника)
           </div>
           <div className="text-[11px] text-neutral-500 mt-0.5">
-            Заполните показатели ходовых и конструкционных испытаний
+            Показатели ходовых и конструкционных испытаний
           </div>
         </div>
         <span
@@ -1594,19 +1654,19 @@ function GroundTrialsForm({
               type="text"
               value={value.highway_speed}
               onChange={(e) => patch({ highway_speed: e.target.value })}
-              placeholder="Напр.: 45 км/ч"
+              placeholder="45 км/ч"
               className="tactical-input w-full text-xs"
             />
           </div>
           <div>
             <label className="block text-[10px] font-mono text-neutral-400 mb-1">
-              На пересечённой местности (перепады 2–6 блоков)
+              На пересечённой местности (2–6 блоков)
             </label>
             <input
               type="text"
               value={value.offroad_speed}
               onChange={(e) => patch({ offroad_speed: e.target.value })}
-              placeholder="Скорость сохранения управляемости"
+              placeholder="Скорость управляемости"
               className="tactical-input w-full text-xs"
             />
           </div>
@@ -1618,18 +1678,12 @@ function GroundTrialsForm({
         <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300">
           2. Способность преодолевать водные преграды
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
-          <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.08] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={value.water_capable}
-              onChange={(e) => patch({ water_capable: e.target.checked })}
-              className="accent-white w-4 h-4"
-            />
-            <span className="text-xs text-neutral-200">
-              Способна преодолевать водные преграды
-            </span>
-          </label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+          <MonoCheckbox
+            checked={value.water_capable}
+            onChange={(checked) => patch({ water_capable: checked })}
+            title="Преодолевает водные преграды"
+          />
           <div>
             <label className="block text-[10px] font-mono text-neutral-400 mb-1">
               Максимальная скорость на воде
@@ -1638,36 +1692,36 @@ function GroundTrialsForm({
               type="text"
               value={value.water_speed}
               onChange={(e) => patch({ water_speed: e.target.value })}
-              placeholder="Напр.: 10 км/ч или нет"
+              placeholder="10 км/ч"
               className="tactical-input w-full text-xs"
             />
           </div>
         </div>
       </div>
 
-      {/* 3. Максимально преодолеваемая высота + 6. Длина и угол возвышения */}
+      {/* 3. Максимально преодолеваемая высота + 5. Длина и угол возвышения */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300 mb-1">
-            3. Макс. высота отвесной стены (в блоках)
+            3. Высота отвесной стены (блоки)
           </div>
           <input
             type="text"
             value={value.max_wall_height}
             onChange={(e) => patch({ max_wall_height: e.target.value })}
-            placeholder="Напр.: 2 блока"
+            placeholder="2 блока"
             className="tactical-input w-full text-xs"
           />
         </div>
         <div>
           <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300 mb-1">
-            5. Макс. длина и угол возвышения (м на градус)
+            5. Длина и угол возвышения (м / °)
           </div>
           <input
             type="text"
             value={value.slope_capability}
             onChange={(e) => patch({ slope_capability: e.target.value })}
-            placeholder="Напр.: 18 м на 25°"
+            placeholder="18 м на 25°"
             className="tactical-input w-full text-xs"
           />
         </div>
@@ -1687,7 +1741,7 @@ function GroundTrialsForm({
               type="text"
               value={value.phys_objects}
               onChange={(e) => patch({ phys_objects: e.target.value })}
-              placeholder="Напр.: 3"
+              placeholder="3"
               className="tactical-input w-full text-xs font-mono"
             />
           </div>
@@ -1699,65 +1753,36 @@ function GroundTrialsForm({
               type="text"
               value={value.crew_composition}
               onChange={(e) => patch({ crew_composition: e.target.value })}
-              placeholder="Напр.: 3 чел. (мехвод, наводчик, командир)"
+              placeholder="Мехвод, наводчик, командир"
               className="tactical-input w-full text-xs"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <label
-            className={`flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-colors ${
-              value.has_solid_fuel
-                ? 'bg-white/[0.07] border-white/30'
-                : 'bg-white/[0.02] border-white/[0.08]'
-            }`}
-          >
-            <input
-              type="checkbox"
-              checked={value.has_solid_fuel}
-              onChange={(e) => patch({ has_solid_fuel: e.target.checked })}
-              className="mt-0.5 accent-white w-4 h-4"
-            />
-            <div>
-              <div className="text-xs font-medium text-white">
-                Твердотопливные двигательные агрегаты
-              </div>
-              <div className="text-[10px] text-neutral-500">Обязательное требование</div>
-            </div>
-          </label>
-
-          <label
-            className={`flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-colors ${
-              value.has_manual_fcs
-                ? 'bg-white/[0.07] border-white/30'
-                : 'bg-white/[0.02] border-white/[0.08]'
-            }`}
-          >
-            <input
-              type="checkbox"
-              checked={value.has_manual_fcs}
-              onChange={(e) => patch({ has_manual_fcs: e.target.checked })}
-              className="mt-0.5 accent-white w-4 h-4"
-            />
-            <div>
-              <div className="text-xs font-medium text-white">
-                Вариант СУО без пульта управления
-              </div>
-              <div className="text-[10px] text-neutral-500">Обязательное требование</div>
-            </div>
-          </label>
+          <MonoCheckbox
+            checked={value.has_solid_fuel}
+            onChange={(checked) => patch({ has_solid_fuel: checked })}
+            title="Твердотопливные агрегаты"
+            subtitle="Обязательное требование"
+          />
+          <MonoCheckbox
+            checked={value.has_manual_fcs}
+            onChange={(checked) => patch({ has_manual_fcs: checked })}
+            title="СУО без пульта управления"
+            subtitle="Обязательное требование"
+          />
         </div>
 
         <div>
           <label className="block text-[10px] font-mono text-neutral-400 mb-1">
-            Альтернативные варианты СУО и основных двигательных агрегатов (наличие и характеристики)
+            Альтернативные варианты СУО и основных двигательных агрегатов
           </label>
           <textarea
-            rows={2}
+            rows={3}
             value={value.alt_systems_notes}
             onChange={(e) => patch({ alt_systems_notes: e.target.value })}
-            placeholder="Опишите резервные двигатели, механические приводы СУО и их характеристики..."
+            placeholder="Резервные двигатели, механические приводы СУО и характеристики..."
             className="tactical-input w-full text-xs"
           />
         </div>

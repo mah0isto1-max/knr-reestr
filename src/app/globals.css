@@ -342,6 +342,31 @@ body {
   background: #070708;
 }
 
+/* Ultra-slim monochrome scrollbar inside textareas */
+textarea.tactical-input {
+  resize: none;
+}
+
+textarea.tactical-input::-webkit-scrollbar {
+  width: 5px;
+}
+
+textarea.tactical-input::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 6px 0;
+}
+
+textarea.tactical-input::-webkit-scrollbar-thumb {
+  min-height: 28px;
+  border: none;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+textarea.tactical-input::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.48);
+}
+
 @keyframes fadeSlideIn {
   from {
     opacity: 0;

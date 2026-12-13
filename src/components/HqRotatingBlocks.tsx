@@ -12,6 +12,15 @@ import {
 import { MarkerCategoryIcon, VehicleTypeIcon } from '@/components/Icons';
 import type { Formation, MarkerCategory, VehicleStatus, VehicleType } from '@/types/database';
 
+function getWrappedSlice<T>(items: T[], start: number, pageSize: number): T[] {
+  if (items.length <= pageSize) return items;
+  const result: T[] = [];
+  for (let i = 0; i < pageSize; i++) {
+    result.push(items[(start + i) % items.length]);
+  }
+  return result;
+}
+
 function useRotatingPage(totalItems: number, pageSize: number, intervalMs: number) {
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const [page, setPage] = useState(0);
@@ -85,7 +94,7 @@ export function RotatingFormationsCard({
   profiles: { id: string; minecraft_nick: string; formation_id: string | null }[];
 }) {
   const pager = useRotatingPage(formations.length, 5, 7000);
-  const visible = formations.slice(pager.start, pager.end);
+  const visible = getWrappedSlice(formations, pager.start, 5);
 
   return (
     <div
@@ -201,7 +210,7 @@ export function RotatingVehiclesCard({
   defectVehicles: number;
 }) {
   const pager = useRotatingPage(vehicles.length, 2, 6000);
-  const visible = vehicles.slice(pager.start, pager.end);
+  const visible = getWrappedSlice(vehicles, pager.start, 2);
 
   return (
     <div
@@ -265,15 +274,15 @@ export function RotatingVehiclesCard({
         </div>
       </div>
 
-      {/* Max 2 Vehicles Rotating Smoothly */}
-      <div className="flex-1">
+      {/* Max 2 Vehicles Rotating Smoothly — Fixed Min Height Prevents Any Layout Shift */}
+      <div className="flex-1 min-h-[300px]">
         {vehicles.length === 0 ? (
           <div className="text-xs font-mono text-neutral-500 py-8 text-center">
             Техника ещё не внесена в реестр.
           </div>
         ) : (
-          <div key={pager.page} className="space-y-2.5 knr-rotate-in">
-            {visible.map((v) => {
+          <div key={pager.page} className="space-y-3 knr-rotate-in">
+            {visible.map((v, idx) => {
               const st =
                 VEHICLE_STATUS_META[v.status as VehicleStatus] ?? VEHICLE_STATUS_META.reserve;
               const isOp = v.status === 'operational';
@@ -281,9 +290,9 @@ export function RotatingVehiclesCard({
 
               return (
                 <Link
-                  key={v.id}
+                  key={`${v.id}-${idx}`}
                   href="/transport"
-                  className={`block p-4 rounded-xl border space-y-2 transition-colors hover:border-white/25 ${
+                  className={`block p-4 rounded-xl border space-y-2 h-[142px] overflow-hidden transition-colors hover:border-white/25 ${
                     isDef
                       ? 'bg-white/[0.05] border-white/25'
                       : 'bg-white/[0.02] border-white/[0.07]'
@@ -348,7 +357,7 @@ export function RotatingMarkersCard({
   }[];
 }) {
   const pager = useRotatingPage(markers.length, 5, 6500);
-  const visible = markers.slice(pager.start, pager.end);
+  const visible = getWrappedSlice(markers, pager.start, 5);
 
   return (
     <div
@@ -434,7 +443,7 @@ export function RotatingAwardsCard({
   }[];
 }) {
   const pager = useRotatingPage(awards.length, 5, 7500);
-  const visible = awards.slice(pager.start, pager.end);
+  const visible = getWrappedSlice(awards, pager.start, 5);
 
   return (
     <div
