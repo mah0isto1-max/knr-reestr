@@ -26,6 +26,7 @@ export function AmbientBackground() {
     let rafId = 0;
     let width = container.clientWidth || window.innerWidth;
     let height = container.clientHeight || window.innerHeight;
+    let lastDpr = Math.min(window.devicePixelRatio || 1, 3);
 
     const particles: Particle[] = [];
     const linkDist = 150;
@@ -66,6 +67,7 @@ export function AmbientBackground() {
 
       width = nextW;
       height = nextH;
+      lastDpr = dpr;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -77,9 +79,14 @@ export function AmbientBackground() {
     const ro = new ResizeObserver(() => resize());
     ro.observe(container);
     window.addEventListener('resize', resize);
+    window.visualViewport?.addEventListener('resize', resize);
 
     function draw() {
       if (!ctx) return;
+      const currentDpr = Math.min(window.devicePixelRatio || 1, 3);
+      if (Math.abs(currentDpr - lastDpr) > 0.01) {
+        resize();
+      }
       ctx.clearRect(0, 0, width, height);
 
       for (let i = 0; i < particles.length; i++) {
@@ -126,6 +133,7 @@ export function AmbientBackground() {
       cancelAnimationFrame(rafId);
       ro.disconnect();
       window.removeEventListener('resize', resize);
+      window.visualViewport?.removeEventListener('resize', resize);
     };
   }, []);
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
@@ -12,13 +12,8 @@ import {
 import { MarkerCategoryIcon, VehicleTypeIcon } from '@/components/Icons';
 import type { Formation, MarkerCategory, VehicleStatus, VehicleType } from '@/types/database';
 
-function getWrappedSlice<T>(items: T[], start: number, pageSize: number): T[] {
-  if (items.length <= pageSize) return items;
-  const result: T[] = [];
-  for (let i = 0; i < pageSize; i++) {
-    result.push(items[(start + i) % items.length]);
-  }
-  return result;
+function getPageSlice<T>(items: T[], start: number, pageSize: number): T[] {
+  return items.slice(start, start + pageSize);
 }
 
 function useCarouselPage(
@@ -29,14 +24,26 @@ function useCarouselPage(
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const [page, setPage] = useState(0);
   const [fading, setFading] = useState(false);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const transitionTo = (computeNext: (prev: number) => number) => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
     setFading(true);
-    setTimeout(() => {
+    timeoutRef.current = setTimeout(() => {
       setPage((prev) => computeNext(prev));
       setFading(false);
-    }, 220);
+      timeoutRef.current = null;
+    }, 200);
   };
+
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!autoRotateMs || totalPages <= 1) return;
@@ -104,7 +111,7 @@ export function RotatingFormationsCard({
   profiles: { id: string; minecraft_nick: string; formation_id: string | null }[];
 }) {
   const pager = useCarouselPage(formations.length, 3, null);
-  const visible = getWrappedSlice(formations, pager.start, 3);
+  const visible = getPageSlice(formations, pager.start, 3);
 
   return (
     <div className="panel p-6 lg:col-span-5 space-y-5">
@@ -136,8 +143,8 @@ export function RotatingFormationsCard({
         <div
           key={pager.page}
           className={`space-y-3.5 transition-all duration-300 ease-out knr-rotate-in ${
-            pager.fading ? 'opacity-0 translate-y-1.5' : 'opacity-100 translate-y-0'
-          }`}
+            pager.totalPages > 1 ? 'min-h-[340px]' : ''
+          } ${pager.fading ? 'opacity-0 translate-y-1.5' : 'opacity-100 translate-y-0'}`}
         >
           {visible.map((f) => {
             const members = profiles.filter((p) => p.formation_id === f.id);
@@ -221,7 +228,7 @@ export function RotatingVehiclesCard({
   defectVehicles: number;
 }) {
   const pager = useCarouselPage(vehicles.length, 2, 5500);
-  const visible = getWrappedSlice(vehicles, pager.start, 2);
+  const visible = getPageSlice(vehicles, pager.start, 2);
 
   return (
     <div className="panel p-6 lg:col-span-7 space-y-5 flex flex-col">
@@ -369,7 +376,7 @@ export function RotatingMarkersCard({
   }[];
 }) {
   const pager = useCarouselPage(markers.length, 7, null);
-  const visible = getWrappedSlice(markers, pager.start, 7);
+  const visible = getPageSlice(markers, pager.start, 7);
 
   return (
     <div className="panel p-6 lg:col-span-5 space-y-4">
@@ -401,8 +408,8 @@ export function RotatingMarkersCard({
         <div
           key={pager.page}
           className={`divide-y divide-white/[0.06] transition-all duration-300 ease-out knr-rotate-in ${
-            pager.fading ? 'opacity-0 translate-y-1.5' : 'opacity-100 translate-y-0'
-          }`}
+            pager.totalPages > 1 ? 'min-h-[430px]' : ''
+          } ${pager.fading ? 'opacity-0 translate-y-1.5' : 'opacity-100 translate-y-0'}`}
         >
           {visible.map((m) => {
             const cat =
@@ -456,7 +463,7 @@ export function RotatingAwardsCard({
   }[];
 }) {
   const pager = useCarouselPage(awards.length, 5, null);
-  const visible = getWrappedSlice(awards, pager.start, 5);
+  const visible = getPageSlice(awards, pager.start, 5);
 
   return (
     <div className="panel p-6 lg:col-span-4 space-y-4">
@@ -485,7 +492,12 @@ export function RotatingAwardsCard({
           Наград и взысканий пока нет.
         </div>
       ) : (
-        <div key={pager.page} className="space-y-3 knr-rotate-in">
+        <div
+          key={pager.page}
+          className={`space-y-3 transition-all duration-300 ease-out knr-rotate-in ${
+            pager.totalPages > 1 ? 'min-h-[430px]' : ''
+          } ${pager.fading ? 'opacity-0 translate-y-1.5' : 'opacity-100 translate-y-0'}`}
+        >
           {visible.map((a) => {
             const prof = Array.isArray(a.profile) ? a.profile[0] : a.profile;
             const isAward = a.kind === 'award';

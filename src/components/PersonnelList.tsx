@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Search, ArrowUpRight, List, GitFork } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
 import type { Formation, PersonnelStatus, Profile, Rank } from '@/types/database';
 import { PERSONNEL_STATUS_META, getMinecraftAvatarUrl } from '@/lib/constants';
 import { CustomSelect } from '@/components/CustomSelect';
@@ -14,14 +15,44 @@ interface PersonnelListProps {
   formations: Formation[];
 }
 
-export function PersonnelList({ profiles, ranks, formations }: PersonnelListProps) {
+export function PersonnelList({
+  profiles: initialProfiles,
+  ranks: initialRanks,
+  formations: initialFormations,
+}: PersonnelListProps) {
   const { onlineUserIds } = useAuth();
+  const [profiles, setProfiles] = useState<Profile[]>(initialProfiles);
+  const [ranks, setRanks] = useState<Rank[]>(initialRanks);
+  const [formations, setFormations] = useState<Formation[]>(initialFormations);
   const [viewMode, setViewMode] = useState<'table' | 'tree'>('table');
   const [search, setSearch] = useState('');
   const [rankFilter, setRankFilter] = useState<string>('all');
   const [formationFilter, setFormationFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [onlyOnline, setOnlyOnline] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function loadFresh() {
+      const supabase = createClient();
+      const [pRes, rRes, fRes] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('*, rank:ranks(*), formation:formations(*)')
+          .order('joined_at', { ascending: false }),
+        supabase.from('ranks').select('*').order('rank_order', { ascending: false }),
+        supabase.from('formations').select('*').order('name', { ascending: true }),
+      ]);
+      if (!active) return;
+      if (pRes.data) setProfiles(pRes.data as Profile[]);
+      if (rRes.data) setRanks(rRes.data as Rank[]);
+      if (fRes.data) setFormations(fRes.data as Formation[]);
+    }
+    void loadFresh();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const onlineCount = useMemo(
     () => profiles.filter((p) => onlineUserIds.has(p.id)).length,

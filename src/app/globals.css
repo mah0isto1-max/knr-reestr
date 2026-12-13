@@ -25,9 +25,10 @@ html {
   color-scheme: dark only;
   background-color: var(--bg-base);
   color: var(--text-primary);
-  font-size: 17px;
+  font-size: 16px;
   min-height: 100%;
   margin: 0;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -37,6 +38,7 @@ body {
   color: var(--text-primary);
   min-height: 100%;
   margin: 0;
+  overflow-x: clip;
 }
 
 /* Soft silver spotlight + subtle monochrome animated backdrop */

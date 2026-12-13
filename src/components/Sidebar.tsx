@@ -60,6 +60,7 @@ export function Sidebar() {
       if (!container || !activeEl) return;
       const cRect = container.getBoundingClientRect();
       const aRect = activeEl.getBoundingClientRect();
+      if (aRect.width === 0) return;
       setSlider({
         left: aRect.left - cRect.left,
         width: aRect.width,
@@ -67,8 +68,15 @@ export function Sidebar() {
       });
     }
     measure();
+    const ro = navRef.current ? new ResizeObserver(measure) : null;
+    if (ro && navRef.current) ro.observe(navRef.current);
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    window.visualViewport?.addEventListener('resize', measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', measure);
+      window.visualViewport?.removeEventListener('resize', measure);
+    };
   }, [activeHref, navItems]);
 
   async function handleLogout() {
@@ -99,7 +107,7 @@ export function Sidebar() {
         {/* Centered Pill Navigation with Smooth Sliding Indicator */}
         <nav
           ref={navRef}
-          className="hidden md:flex relative items-center gap-1 p-1.5 rounded-full bg-white/[0.04] border border-white/[0.09]"
+          className="hidden lg:flex relative items-center gap-0.5 xl:gap-1 p-1.5 rounded-full bg-white/[0.04] border border-white/[0.09] min-w-0"
         >
           {slider.ready && (
             <span
@@ -123,7 +131,7 @@ export function Sidebar() {
                   itemRefs.current[item.href] = el;
                 }}
                 onClick={() => setOptimisticHref(item.href)}
-                className={`relative z-10 px-4 py-2 rounded-full text-sm font-medium transition-colors duration-200 ${
+                className={`relative z-10 px-3 xl:px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors duration-200 ${
                   active ? 'text-black' : 'text-neutral-300 hover:text-white'
                 }`}
               >
@@ -164,7 +172,7 @@ export function Sidebar() {
           <button
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
-            className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/[0.05] border border-white/[0.1] text-white cursor-pointer"
+            className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/[0.05] border border-white/[0.1] text-white cursor-pointer"
             aria-label="Меню"
           >
             {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
@@ -172,9 +180,9 @@ export function Sidebar() {
         </div>
       </div>
 
-      {/* Mobile Dropdown */}
+      {/* Mobile / High-Zoom Dropdown */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-white/[0.08] bg-[#0a0a0c] px-4 py-4 space-y-2">
+        <div className="lg:hidden border-t border-white/[0.08] bg-[#0a0a0c] px-4 py-4 space-y-2">
           <div className="flex flex-col gap-1">
             {navItems.map((item) => {
               const active = activeHref === item.href;

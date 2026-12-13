@@ -80,19 +80,46 @@ export function AdminPanel({
 
   const tabsContainerRef = useRef<HTMLDivElement | null>(null);
   const tabBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const [tabSlider, setTabSlider] = useState<{ left: number; width: number; ready: boolean }>({
+  const [tabSlider, setTabSlider] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    ready: boolean;
+  }>({
     left: 0,
+    top: 0,
     width: 0,
+    height: 0,
     ready: false,
   });
 
   useLayoutEffect(() => {
-    const container = tabsContainerRef.current;
-    const activeBtn = tabBtnRefs.current[tab];
-    if (!container || !activeBtn) return;
-    const cRect = container.getBoundingClientRect();
-    const aRect = activeBtn.getBoundingClientRect();
-    setTabSlider({ left: aRect.left - cRect.left, width: aRect.width, ready: true });
+    function measure() {
+      const container = tabsContainerRef.current;
+      const activeBtn = tabBtnRefs.current[tab];
+      if (!container || !activeBtn) return;
+      const cRect = container.getBoundingClientRect();
+      const aRect = activeBtn.getBoundingClientRect();
+      if (aRect.width === 0) return;
+      setTabSlider({
+        left: aRect.left - cRect.left,
+        top: aRect.top - cRect.top,
+        width: aRect.width,
+        height: aRect.height,
+        ready: true,
+      });
+    }
+    measure();
+    const ro = tabsContainerRef.current ? new ResizeObserver(measure) : null;
+    if (ro && tabsContainerRef.current) ro.observe(tabsContainerRef.current);
+    window.addEventListener('resize', measure);
+    window.visualViewport?.addEventListener('resize', measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', measure);
+      window.visualViewport?.removeEventListener('resize', measure);
+    };
   }, [tab]);
 
   const [accUsername, setAccUsername] = useState('');
@@ -339,6 +366,7 @@ export function AdminPanel({
         if (!error) {
           setFormations((prev) => prev.filter((item) => item.id !== f.id));
           showNotice(`Формирование «${f.name}» удалено.`);
+          router.refresh();
         }
       },
     });
@@ -387,7 +415,10 @@ export function AdminPanel({
         updated_at: new Date().toISOString(),
       })
       .eq('id', layer.id);
-    if (!error) showNotice(`Слой «${layer.display_name}» сохранён.`);
+    if (!error) {
+      showNotice(`Слой «${layer.display_name}» сохранён.`);
+      router.refresh();
+    }
   }
 
   if (!canAccounts && !canRanks && !canFormations && !canLayers) {
@@ -429,10 +460,11 @@ export function AdminPanel({
           <span
             aria-hidden="true"
             style={{
-              transform: `translateX(${tabSlider.left}px)`,
+              transform: `translate(${tabSlider.left}px, ${tabSlider.top}px)`,
               width: `${tabSlider.width}px`,
+              height: `${tabSlider.height}px`,
             }}
-            className="absolute left-0 top-1.5 bottom-1.5 rounded-full bg-white transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none"
+            className="absolute left-0 top-0 rounded-full bg-white transition-[transform,width,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none"
           />
         )}
         {availableTabs
