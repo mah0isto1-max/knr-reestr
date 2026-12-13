@@ -6,7 +6,6 @@ export interface RankPermissions {
   map_manage_layers: boolean;
   transport_manage: boolean;
   transport_approve: boolean;
-  manage_operations: boolean;
   personnel_promote: boolean;
   personnel_awards: boolean;
   manage_formations: boolean;
@@ -168,6 +167,20 @@ export interface OperationOrder {
   creator?: Pick<Profile, 'id' | 'minecraft_nick' | 'callsign'> | null;
 }
 
+export interface GroundTrials {
+  highway_speed: string;
+  offroad_speed: string;
+  water_capable: boolean;
+  water_speed: string;
+  max_wall_height: string;
+  phys_objects: string;
+  crew_composition: string;
+  has_solid_fuel: boolean;
+  has_manual_fcs: boolean;
+  alt_systems_notes: string;
+  slope_capability: string;
+}
+
 export type VehicleType = 'ground' | 'air' | 'sea' | 'rail';
 export type VehicleStatus =
   | 'operational'
@@ -191,6 +204,7 @@ export interface Vehicle {
   home_marker_id: string | null;
   image_url: string;
   notes: string;
+  ground_trials?: GroundTrials | null;
   created_at: string;
   updated_at: string;
   engineer?: Pick<Profile, 'id' | 'minecraft_nick' | 'callsign'> | null;
@@ -210,6 +224,7 @@ export interface VehicleApplication {
   description: string;
   notes: string;
   image_url: string;
+  ground_trials?: GroundTrials | null;
   crew_formation_id: string | null;
   home_marker_id: string | null;
   submitted_by: string | null;

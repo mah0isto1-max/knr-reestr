@@ -29,12 +29,44 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import type { PickableMarker } from '@/components/MapBasePickerModal';
 import type {
   Formation,
+  GroundTrials,
   MapLayer,
   Vehicle,
   VehicleApplication,
   VehicleStatus,
   VehicleType,
 } from '@/types/database';
+
+const EMPTY_GROUND_TRIALS: GroundTrials = {
+  highway_speed: '',
+  offroad_speed: '',
+  water_capable: false,
+  water_speed: '',
+  max_wall_height: '',
+  phys_objects: '',
+  crew_composition: '',
+  has_solid_fuel: false,
+  has_manual_fcs: false,
+  alt_systems_notes: '',
+  slope_capability: '',
+};
+
+function hasAnyGroundTrials(gt?: GroundTrials | null): boolean {
+  if (!gt) return false;
+  return Boolean(
+    gt.highway_speed ||
+      gt.offroad_speed ||
+      gt.water_capable ||
+      gt.water_speed ||
+      gt.max_wall_height ||
+      gt.phys_objects ||
+      gt.crew_composition ||
+      gt.has_solid_fuel ||
+      gt.has_manual_fcs ||
+      gt.alt_systems_notes ||
+      gt.slope_capability
+  );
+}
 
 const MapBasePickerModal = dynamic(
   () => import('@/components/MapBasePickerModal').then((m) => m.MapBasePickerModal),
@@ -121,6 +153,7 @@ export function TransportRegistry({
   const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [imageUrlInput, setImageUrlInput] = useState('');
   const [notes, setNotes] = useState('');
+  const [groundTrials, setGroundTrials] = useState<GroundTrials>(EMPTY_GROUND_TRIALS);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -164,6 +197,7 @@ export function TransportRegistry({
     setImageUrls([]);
     setImageUrlInput('');
     setNotes('');
+    setGroundTrials(EMPTY_GROUND_TRIALS);
     setError(null);
   }
 
@@ -192,6 +226,7 @@ export function TransportRegistry({
     setImageUrls(parseVehicleImages(v.image_url));
     setImageUrlInput('');
     setNotes(v.notes || '');
+    setGroundTrials({ ...EMPTY_GROUND_TRIALS, ...(v.ground_trials ?? {}) });
     setError(null);
     setEditorMode('vehicle');
   }
@@ -253,6 +288,8 @@ export function TransportRegistry({
       const serializedImages = serializeVehicleImages(
         imageUrlInput.trim() ? [...imageUrls, imageUrlInput.trim()] : imageUrls
       );
+      const trialsPayload =
+        type === 'ground' && hasAnyGroundTrials(groundTrials) ? groundTrials : null;
 
       if (editorMode === 'application') {
         const { data, error: appErr } = await supabase
@@ -265,6 +302,7 @@ export function TransportRegistry({
             description: trialNotes.trim(),
             notes: notes.trim(),
             image_url: serializedImages,
+            ground_trials: trialsPayload,
             crew_formation_id: crewFormationId || null,
             home_marker_id: homeMarkerId || null,
             submitted_by: actor?.id ?? null,
@@ -311,6 +349,7 @@ export function TransportRegistry({
         home_marker_id: homeMarkerId || null,
         image_url: serializedImages,
         notes: notes.trim(),
+        ground_trials: trialsPayload,
         updated_at: new Date().toISOString(),
       };
 
@@ -376,6 +415,7 @@ export function TransportRegistry({
         trial_notes: app.description || '',
         notes: app.notes || '',
         image_url: app.image_url || '',
+        ground_trials: app.ground_trials ?? null,
         assigned_profile_id: app.submitted_by || null,
         crew_formation_id: app.crew_formation_id || null,
         home_marker_id: app.home_marker_id || null,
@@ -701,6 +741,36 @@ export function TransportRegistry({
                         </button>
                       </div>
 
+                      {v.type === 'ground' && hasAnyGroundTrials(v.ground_trials) && v.ground_trials && (
+                        <div className="p-2.5 rounded-xl bg-white/[0.025] border border-white/[0.08] space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 text-[9px] font-mono uppercase tracking-[0.14em]">
+                            <span className="text-neutral-400">Испытания</span>
+                            <span
+                              className={
+                                v.ground_trials.has_solid_fuel && v.ground_trials.has_manual_fcs
+                                  ? 'text-white font-semibold'
+                                  : 'text-neutral-500'
+                              }
+                            >
+                              {v.ground_trials.has_solid_fuel && v.ground_trials.has_manual_fcs
+                                ? '✓ Допуск'
+                                : '! Неполные агрегаты'}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-mono text-neutral-300">
+                            {v.ground_trials.highway_speed && (
+                              <span>Шоссе: {v.ground_trials.highway_speed}</span>
+                            )}
+                            {v.ground_trials.offroad_speed && (
+                              <span>Пересеч.: {v.ground_trials.offroad_speed}</span>
+                            )}
+                            {v.ground_trials.max_wall_height && (
+                              <span>Стена: {v.ground_trials.max_wall_height}</span>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
                       {v.trial_notes && (
                         <div className="p-3 rounded-xl text-xs leading-relaxed border bg-white/[0.02] border-white/[0.08] text-neutral-300 line-clamp-3">
                           <div className="font-mono text-[9px] uppercase tracking-[0.16em] text-neutral-500 mb-1">
@@ -868,6 +938,9 @@ export function TransportRegistry({
                           </div>
                           {app.notes}
                         </div>
+                      )}
+                      {app.type === 'ground' && hasAnyGroundTrials(app.ground_trials) && app.ground_trials && (
+                        <GroundTrialsDetails trials={app.ground_trials} compact />
                       )}
                       {app.review_comment && !isPending && (
                         <div className="text-[11px] font-mono text-neutral-400">
@@ -1055,6 +1128,10 @@ export function TransportRegistry({
                       {viewingVehicle.notes || 'Заметок пока нет.'}
                     </p>
                   </div>
+
+                  {viewingVehicle.type === 'ground' && (
+                    <GroundTrialsDetails trials={viewingVehicle.ground_trials ?? null} />
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-white/[0.08]">
@@ -1311,6 +1388,10 @@ export function TransportRegistry({
               </div>
             </div>
 
+            {type === 'ground' && (
+              <GroundTrialsForm value={groundTrials} onChange={setGroundTrials} />
+            )}
+
             <div className="space-y-2.5">
               <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400">
                 Фотографии техники (можно загрузить несколько)
@@ -1455,6 +1536,342 @@ export function TransportRegistry({
             alt="Полный размер"
             className="max-w-[94vw] max-h-[90vh] object-contain rounded-xl shadow-2xl"
           />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GroundTrialsForm({
+  value,
+  onChange,
+}: {
+  value: GroundTrials;
+  onChange: (next: GroundTrials) => void;
+}) {
+  const patch = (p: Partial<GroundTrials>) => onChange({ ...value, ...p });
+
+  return (
+    <div className="p-4 rounded-2xl bg-white/[0.025] border border-white/[0.12] space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
+        <div>
+          <div className="text-[11px] font-mono uppercase tracking-[0.15em] text-white font-medium">
+            Проверка испытаний (наземная техника)
+          </div>
+          <div className="text-[11px] text-neutral-500 mt-0.5">
+            Заполните показатели ходовых и конструкционных испытаний
+          </div>
+        </div>
+        <span
+          className={`px-2.5 py-0.5 rounded-full font-mono text-[10px] ${
+            value.has_solid_fuel && value.has_manual_fcs
+              ? 'bg-white text-black font-semibold'
+              : 'bg-white/[0.05] text-neutral-400 border border-white/15'
+          }`}
+        >
+          {value.has_solid_fuel && value.has_manual_fcs
+            ? 'Обязат. требования: OK'
+            : 'Требуются ТТД + СУО без пульта'}
+        </span>
+      </div>
+
+      {/* 1. Максимальная скорость при полной боевой нагрузке */}
+      <div className="space-y-2">
+        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300">
+          1. Максимальная скорость при полной боевой нагрузке
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+              По шоссе
+            </label>
+            <input
+              type="text"
+              value={value.highway_speed}
+              onChange={(e) => patch({ highway_speed: e.target.value })}
+              placeholder="Напр.: 45 км/ч"
+              className="tactical-input w-full text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+              На пересечённой местности (перепады 2–6 блоков)
+            </label>
+            <input
+              type="text"
+              value={value.offroad_speed}
+              onChange={(e) => patch({ offroad_speed: e.target.value })}
+              placeholder="Скорость сохранения управляемости"
+              className="tactical-input w-full text-xs"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 2. Способность преодолевать водные преграды */}
+      <div className="space-y-2">
+        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300">
+          2. Способность преодолевать водные преграды
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+          <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.08] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={value.water_capable}
+              onChange={(e) => patch({ water_capable: e.target.checked })}
+              className="accent-white w-4 h-4"
+            />
+            <span className="text-xs text-neutral-200">
+              Способна преодолевать водные преграды
+            </span>
+          </label>
+          <div>
+            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+              Максимальная скорость на воде
+            </label>
+            <input
+              type="text"
+              value={value.water_speed}
+              onChange={(e) => patch({ water_speed: e.target.value })}
+              placeholder="Напр.: 10 км/ч или нет"
+              className="tactical-input w-full text-xs"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Максимально преодолеваемая высота + 6. Длина и угол возвышения */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300 mb-1">
+            3. Макс. высота отвесной стены (в блоках)
+          </div>
+          <input
+            type="text"
+            value={value.max_wall_height}
+            onChange={(e) => patch({ max_wall_height: e.target.value })}
+            placeholder="Напр.: 2 блока"
+            className="tactical-input w-full text-xs"
+          />
+        </div>
+        <div>
+          <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300 mb-1">
+            5. Макс. длина и угол возвышения (м на градус)
+          </div>
+          <input
+            type="text"
+            value={value.slope_capability}
+            onChange={(e) => patch({ slope_capability: e.target.value })}
+            placeholder="Напр.: 18 м на 25°"
+            className="tactical-input w-full text-xs"
+          />
+        </div>
+      </div>
+
+      {/* 4. Конструкционные особенности */}
+      <div className="space-y-2.5">
+        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300">
+          4. Конструкционные особенности
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+              Количество физ-объектов
+            </label>
+            <input
+              type="text"
+              value={value.phys_objects}
+              onChange={(e) => patch({ phys_objects: e.target.value })}
+              placeholder="Напр.: 3"
+              className="tactical-input w-full text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+              Состав экипажа
+            </label>
+            <input
+              type="text"
+              value={value.crew_composition}
+              onChange={(e) => patch({ crew_composition: e.target.value })}
+              placeholder="Напр.: 3 чел. (мехвод, наводчик, командир)"
+              className="tactical-input w-full text-xs"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label
+            className={`flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-colors ${
+              value.has_solid_fuel
+                ? 'bg-white/[0.07] border-white/30'
+                : 'bg-white/[0.02] border-white/[0.08]'
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={value.has_solid_fuel}
+              onChange={(e) => patch({ has_solid_fuel: e.target.checked })}
+              className="mt-0.5 accent-white w-4 h-4"
+            />
+            <div>
+              <div className="text-xs font-medium text-white">
+                Твердотопливные двигательные агрегаты
+              </div>
+              <div className="text-[10px] text-neutral-500">Обязательное требование</div>
+            </div>
+          </label>
+
+          <label
+            className={`flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-colors ${
+              value.has_manual_fcs
+                ? 'bg-white/[0.07] border-white/30'
+                : 'bg-white/[0.02] border-white/[0.08]'
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={value.has_manual_fcs}
+              onChange={(e) => patch({ has_manual_fcs: e.target.checked })}
+              className="mt-0.5 accent-white w-4 h-4"
+            />
+            <div>
+              <div className="text-xs font-medium text-white">
+                Вариант СУО без пульта управления
+              </div>
+              <div className="text-[10px] text-neutral-500">Обязательное требование</div>
+            </div>
+          </label>
+        </div>
+
+        <div>
+          <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+            Альтернативные варианты СУО и основных двигательных агрегатов (наличие и характеристики)
+          </label>
+          <textarea
+            rows={2}
+            value={value.alt_systems_notes}
+            onChange={(e) => patch({ alt_systems_notes: e.target.value })}
+            placeholder="Опишите резервные двигатели, механические приводы СУО и их характеристики..."
+            className="tactical-input w-full text-xs"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GroundTrialsDetails({
+  trials,
+  compact = false,
+}: {
+  trials: GroundTrials | null;
+  compact?: boolean;
+}) {
+  if (!trials || !hasAnyGroundTrials(trials)) {
+    if (compact) return null;
+    return (
+      <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.08]">
+        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500 mb-1">
+          Протокол испытаний (наземная техника)
+        </div>
+        <div className="text-xs font-mono text-neutral-500">
+          Данные испытаний ещё не заполнены.
+        </div>
+      </div>
+    );
+  }
+
+  const meetsMandatory = trials.has_solid_fuel && trials.has_manual_fcs;
+
+  return (
+    <div className="p-4 rounded-xl bg-white/[0.025] border border-white/[0.1] space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
+        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-white">
+          Протокол испытаний (наземная техника)
+        </div>
+        <span
+          className={`px-2 py-0.5 rounded-full font-mono text-[10px] ${
+            meetsMandatory
+              ? 'bg-white text-black font-semibold'
+              : 'bg-white/[0.06] text-neutral-300 border border-white/20'
+          }`}
+        >
+          {meetsMandatory
+            ? 'Обязат. требования соблюдены'
+            : 'Нет обязат. ТТД / СУО без пульта'}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+        <div className="p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.06]">
+          <div className="text-[10px] font-mono text-neutral-500">
+            1. Макс. скорость (полная нагрузка)
+          </div>
+          <div className="text-neutral-200 mt-1 space-y-0.5 font-mono">
+            <div>Шоссе: {trials.highway_speed || '—'}</div>
+            <div>Пересечённая (2–6 бл.): {trials.offroad_speed || '—'}</div>
+          </div>
+        </div>
+
+        <div className="p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.06]">
+          <div className="text-[10px] font-mono text-neutral-500">
+            2. Водные преграды
+          </div>
+          <div className="text-neutral-200 mt-1 space-y-0.5 font-mono">
+            <div>Преодоление: {trials.water_capable ? 'Да' : 'Нет'}</div>
+            <div>Скорость на воде: {trials.water_speed || '—'}</div>
+          </div>
+        </div>
+
+        <div className="p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.06]">
+          <div className="text-[10px] font-mono text-neutral-500">
+            3. Отвесная стена / 5. Подъём (м на градус)
+          </div>
+          <div className="text-neutral-200 mt-1 space-y-0.5 font-mono">
+            <div>Высота стены: {trials.max_wall_height || '—'}</div>
+            <div>Угол возвышения: {trials.slope_capability || '—'}</div>
+          </div>
+        </div>
+
+        <div className="p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.06]">
+          <div className="text-[10px] font-mono text-neutral-500">
+            4. Конструкция и экипаж
+          </div>
+          <div className="text-neutral-200 mt-1 space-y-0.5 font-mono">
+            <div>Физ-объектов: {trials.phys_objects || '—'}</div>
+            <div>Экипаж: {trials.crew_composition || '—'}</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2 text-[11px] font-mono">
+        <span
+          className={`px-2.5 py-1 rounded-full border ${
+            trials.has_solid_fuel
+              ? 'bg-white/[0.08] border-white/25 text-white'
+              : 'bg-white/[0.02] border-white/10 text-neutral-500'
+          }`}
+        >
+          {trials.has_solid_fuel ? '✓' : '✕'} Твердотопливные агрегаты
+        </span>
+        <span
+          className={`px-2.5 py-1 rounded-full border ${
+            trials.has_manual_fcs
+              ? 'bg-white/[0.08] border-white/25 text-white'
+              : 'bg-white/[0.02] border-white/10 text-neutral-500'
+          }`}
+        >
+          {trials.has_manual_fcs ? '✓' : '✕'} СУО без пульта управления
+        </span>
+      </div>
+
+      {trials.alt_systems_notes && (
+        <div className="p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.06] text-xs text-neutral-300 whitespace-pre-wrap">
+          <div className="text-[10px] font-mono text-neutral-500 mb-1">
+            Альтернативные СУО и двигательные агрегаты
+          </div>
+          {trials.alt_systems_notes}
         </div>
       )}
     </div>
