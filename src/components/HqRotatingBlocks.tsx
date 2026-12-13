@@ -28,11 +28,20 @@ function useCarouselPage(
 ) {
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const [page, setPage] = useState(0);
+  const [fading, setFading] = useState(false);
+
+  const transitionTo = (computeNext: (prev: number) => number) => {
+    setFading(true);
+    setTimeout(() => {
+      setPage((prev) => computeNext(prev));
+      setFading(false);
+    }, 220);
+  };
 
   useEffect(() => {
     if (!autoRotateMs || totalPages <= 1) return;
     const id = setInterval(() => {
-      setPage((prev) => (prev + 1) % totalPages);
+      transitionTo((prev) => (prev + 1) % totalPages);
     }, autoRotateMs);
     return () => clearInterval(id);
   }, [totalPages, autoRotateMs]);
@@ -44,8 +53,9 @@ function useCarouselPage(
     page: safePage,
     totalPages,
     start,
-    next: () => setPage((p) => (p + 1) % totalPages),
-    prev: () => setPage((p) => (p - 1 + totalPages) % totalPages),
+    fading,
+    next: () => transitionTo((p) => (p + 1) % totalPages),
+    prev: () => transitionTo((p) => (p - 1 + totalPages) % totalPages),
   };
 }
 
@@ -93,8 +103,8 @@ export function RotatingFormationsCard({
   formations: Formation[];
   profiles: { id: string; minecraft_nick: string; formation_id: string | null }[];
 }) {
-  const pager = useCarouselPage(formations.length, 5, null);
-  const visible = getWrappedSlice(formations, pager.start, 5);
+  const pager = useCarouselPage(formations.length, 3, null);
+  const visible = getWrappedSlice(formations, pager.start, 3);
 
   return (
     <div className="panel p-6 lg:col-span-5 space-y-5">
@@ -123,7 +133,12 @@ export function RotatingFormationsCard({
           Формирования не созданы.
         </div>
       ) : (
-        <div key={pager.page} className="space-y-3.5 knr-rotate-in">
+        <div
+          key={pager.page}
+          className={`space-y-3.5 transition-all duration-300 ease-out knr-rotate-in ${
+            pager.fading ? 'opacity-0 translate-y-1.5' : 'opacity-100 translate-y-0'
+          }`}
+        >
           {visible.map((f) => {
             const members = profiles.filter((p) => p.formation_id === f.id);
             const ratio = Math.min(
@@ -273,7 +288,12 @@ export function RotatingVehiclesCard({
             Техника ещё не внесена в реестр.
           </div>
         ) : (
-          <div key={pager.page} className="space-y-3 knr-rotate-in">
+          <div
+            key={pager.page}
+            className={`space-y-3 transition-all duration-300 ease-out knr-rotate-in ${
+              pager.fading ? 'opacity-0 translate-y-1.5' : 'opacity-100 translate-y-0'
+            }`}
+          >
             {visible.map((v, idx) => {
               const st =
                 VEHICLE_STATUS_META[v.status as VehicleStatus] ?? VEHICLE_STATUS_META.reserve;
@@ -348,8 +368,8 @@ export function RotatingMarkersCard({
     description: string;
   }[];
 }) {
-  const pager = useCarouselPage(markers.length, 5, null);
-  const visible = getWrappedSlice(markers, pager.start, 5);
+  const pager = useCarouselPage(markers.length, 7, null);
+  const visible = getWrappedSlice(markers, pager.start, 7);
 
   return (
     <div className="panel p-6 lg:col-span-5 space-y-4">
@@ -378,7 +398,12 @@ export function RotatingMarkersCard({
           Меток пока нет.
         </div>
       ) : (
-        <div key={pager.page} className="divide-y divide-white/[0.06] knr-rotate-in">
+        <div
+          key={pager.page}
+          className={`divide-y divide-white/[0.06] transition-all duration-300 ease-out knr-rotate-in ${
+            pager.fading ? 'opacity-0 translate-y-1.5' : 'opacity-100 translate-y-0'
+          }`}
+        >
           {visible.map((m) => {
             const cat =
               MARKER_CATEGORY_META[m.category as MarkerCategory] ??
