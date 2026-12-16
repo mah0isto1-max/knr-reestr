@@ -29,6 +29,7 @@ import { CustomSelect } from '@/components/CustomSelect';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import type { PickableMarker } from '@/components/MapBasePickerModal';
 import type {
+  AirTrials,
   Formation,
   GroundTrials,
   MapLayer,
@@ -66,6 +67,33 @@ function hasAnyGroundTrials(gt?: GroundTrials | null): boolean {
       gt.has_manual_fcs ||
       gt.alt_systems_notes ||
       gt.slope_capability
+  );
+}
+
+const EMPTY_AIR_TRIALS: AirTrials = {
+  max_frontal_speed: '',
+  wind_resistance: '',
+  response_time: '',
+  turn_rate: '',
+  slalom_radius: '',
+  stabilization: '',
+  speed_limit_handling: '',
+  control_survivability: '',
+  spin_risk: '',
+};
+
+function hasAnyAirTrials(at?: AirTrials | null): boolean {
+  if (!at) return false;
+  return Boolean(
+    at.max_frontal_speed ||
+      at.wind_resistance ||
+      at.response_time ||
+      at.turn_rate ||
+      at.slalom_radius ||
+      at.stabilization ||
+      at.speed_limit_handling ||
+      at.control_survivability ||
+      at.spin_risk
   );
 }
 
@@ -197,6 +225,7 @@ export function TransportRegistry({
   const [imageUrlInput, setImageUrlInput] = useState('');
   const [notes, setNotes] = useState('');
   const [groundTrials, setGroundTrials] = useState<GroundTrials>(EMPTY_GROUND_TRIALS);
+  const [airTrials, setAirTrials] = useState<AirTrials>(EMPTY_AIR_TRIALS);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -241,6 +270,7 @@ export function TransportRegistry({
     setImageUrlInput('');
     setNotes('');
     setGroundTrials(EMPTY_GROUND_TRIALS);
+    setAirTrials(EMPTY_AIR_TRIALS);
     setError(null);
   }
 
@@ -270,6 +300,7 @@ export function TransportRegistry({
     setImageUrlInput('');
     setNotes(v.notes || '');
     setGroundTrials({ ...EMPTY_GROUND_TRIALS, ...(v.ground_trials ?? {}) });
+    setAirTrials({ ...EMPTY_AIR_TRIALS, ...(v.air_trials ?? {}) });
     setError(null);
     setEditorMode('vehicle');
   }
@@ -333,6 +364,8 @@ export function TransportRegistry({
       );
       const trialsPayload =
         type === 'ground' && hasAnyGroundTrials(groundTrials) ? groundTrials : null;
+      const airTrialsPayload =
+        type === 'air' && hasAnyAirTrials(airTrials) ? airTrials : null;
 
       if (editorMode === 'application') {
         const { data, error: appErr } = await supabase
@@ -346,6 +379,7 @@ export function TransportRegistry({
             notes: notes.trim(),
             image_url: serializedImages,
             ground_trials: trialsPayload,
+            air_trials: airTrialsPayload,
             crew_formation_id: crewFormationId || null,
             home_marker_id: homeMarkerId || null,
             submitted_by: actor?.id ?? null,
@@ -394,6 +428,7 @@ export function TransportRegistry({
         image_url: serializedImages,
         notes: notes.trim(),
         ground_trials: trialsPayload,
+        air_trials: airTrialsPayload,
         updated_at: new Date().toISOString(),
       };
 
@@ -461,6 +496,7 @@ export function TransportRegistry({
         notes: app.notes || '',
         image_url: app.image_url || '',
         ground_trials: app.ground_trials ?? null,
+        air_trials: app.air_trials ?? null,
         assigned_profile_id: app.submitted_by || null,
         crew_formation_id: app.crew_formation_id || null,
         home_marker_id: app.home_marker_id || null,
@@ -818,6 +854,26 @@ export function TransportRegistry({
                         </div>
                       )}
 
+                      {v.type === 'air' && hasAnyAirTrials(v.air_trials) && v.air_trials && (
+                        <div className="p-2.5 rounded-xl bg-white/[0.025] border border-white/[0.08] space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 text-[9px] font-mono uppercase tracking-[0.14em]">
+                            <span className="text-neutral-400">Лётные испытания</span>
+                            <span className="text-white font-semibold">Протокол заполнен</span>
+                          </div>
+                          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-mono text-neutral-300">
+                            {v.air_trials.max_frontal_speed && (
+                              <span>Скорость: {v.air_trials.max_frontal_speed}</span>
+                            )}
+                            {v.air_trials.wind_resistance && (
+                              <span>Ветер: {v.air_trials.wind_resistance}</span>
+                            )}
+                            {v.air_trials.turn_rate && (
+                              <span>Вираж: {v.air_trials.turn_rate}</span>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
                       {v.trial_notes && (
                         <div className="p-3 rounded-xl text-xs leading-relaxed border bg-white/[0.02] border-white/[0.08] text-neutral-300 line-clamp-3">
                           <div className="font-mono text-[9px] uppercase tracking-[0.16em] text-neutral-500 mb-1">
@@ -988,6 +1044,9 @@ export function TransportRegistry({
                       )}
                       {app.type === 'ground' && hasAnyGroundTrials(app.ground_trials) && app.ground_trials && (
                         <GroundTrialsDetails trials={app.ground_trials} compact />
+                      )}
+                      {app.type === 'air' && hasAnyAirTrials(app.air_trials) && app.air_trials && (
+                        <AirTrialsDetails trials={app.air_trials} compact />
                       )}
                       {app.review_comment && !isPending && (
                         <div className="text-[11px] font-mono text-neutral-400">
@@ -1179,6 +1238,9 @@ export function TransportRegistry({
                   {viewingVehicle.type === 'ground' && (
                     <GroundTrialsDetails trials={viewingVehicle.ground_trials ?? null} />
                   )}
+                  {viewingVehicle.type === 'air' && (
+                    <AirTrialsDetails trials={viewingVehicle.air_trials ?? null} />
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-white/[0.08]">
@@ -1219,7 +1281,7 @@ export function TransportRegistry({
           <form
             onSubmit={handleSave}
             className={`panel-elevated w-full p-6 space-y-5 my-6 ${
-              type === 'ground' ? 'max-w-6xl' : 'max-w-3xl'
+              type === 'ground' || type === 'air' ? 'max-w-6xl' : 'max-w-3xl'
             }`}
           >
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
@@ -1247,13 +1309,17 @@ export function TransportRegistry({
 
             <div
               className={
-                type === 'ground'
+                type === 'ground' || type === 'air'
                   ? 'grid grid-cols-1 lg:grid-cols-12 gap-6 items-start'
                   : 'space-y-4'
               }
             >
               {/* Left Column: Core Vehicle Details */}
-              <div className={type === 'ground' ? 'lg:col-span-6 space-y-4' : 'space-y-4'}>
+              <div
+                className={
+                  type === 'ground' || type === 'air' ? 'lg:col-span-6 space-y-4' : 'space-y-4'
+                }
+              >
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
@@ -1523,10 +1589,15 @@ export function TransportRegistry({
                 </div>
               </div>
 
-              {/* Right Column: Ground Vehicle Trials Protocol */}
+              {/* Right Column: Ground or Air Vehicle Trials Protocol */}
               {type === 'ground' && (
                 <div className="lg:col-span-6">
                   <GroundTrialsForm value={groundTrials} onChange={setGroundTrials} />
+                </div>
+              )}
+              {type === 'air' && (
+                <div className="lg:col-span-6">
+                  <AirTrialsForm value={airTrials} onChange={setAirTrials} />
                 </div>
               )}
             </div>
@@ -1951,6 +2022,247 @@ function GroundTrialsDetails({
           {trials.alt_systems_notes}
         </div>
       )}
+    </div>
+  );
+}
+
+function AirTrialsForm({
+  value,
+  onChange,
+}: {
+  value: AirTrials;
+  onChange: (next: AirTrials) => void;
+}) {
+  const patch = (p: Partial<AirTrials>) => onChange({ ...value, ...p });
+
+  const filledCount = [
+    value.max_frontal_speed,
+    value.wind_resistance,
+    value.response_time,
+    value.turn_rate,
+    value.slalom_radius,
+    value.stabilization,
+    value.speed_limit_handling,
+    value.control_survivability,
+    value.spin_risk,
+  ].filter((v) => v.trim().length > 0).length;
+
+  return (
+    <div className="p-4 rounded-2xl bg-white/[0.025] border border-white/[0.12] space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
+        <div>
+          <div className="text-[11px] font-mono uppercase tracking-[0.15em] text-white font-medium">
+            Испытания лётной техники
+          </div>
+          <div className="text-[11px] text-neutral-500 mt-0.5">
+            Скорость, устойчивость к ветрам и протокол управляемости
+          </div>
+        </div>
+        <span
+          className={`px-2.5 py-0.5 rounded-full font-mono text-[10px] ${
+            filledCount === 9
+              ? 'bg-white text-black font-semibold'
+              : 'bg-white/[0.05] text-neutral-400 border border-white/15'
+          }`}
+        >
+          Заполнено: {filledCount} / 9
+        </span>
+      </div>
+
+      {/* 1. Скорость и устойчивость к ветрам */}
+      <div className="space-y-2">
+        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300">
+          1. Лётно-технические показатели
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+              Максимальная фронтальная скорость, м/с
+            </label>
+            <input
+              type="text"
+              value={value.max_frontal_speed}
+              onChange={(e) => patch({ max_frontal_speed: e.target.value })}
+              placeholder="48 м/с"
+              className="tactical-input w-full text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+              Устойчивость к ветрам
+            </label>
+            <input
+              type="text"
+              value={value.wind_resistance}
+              onChange={(e) => patch({ wind_resistance: e.target.value })}
+              placeholder="Стабилен при боковом ветре, снос минимальный"
+              className="tactical-input w-full text-xs"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 2. Управляемость */}
+      <div className="space-y-3 pt-1 border-t border-white/[0.06]">
+        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300">
+          2. Управляемость
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+              Время отклика
+            </label>
+            <input
+              type="text"
+              value={value.response_time}
+              onChange={(e) => patch({ response_time: e.target.value })}
+              placeholder="Реакция борта на резкое отклонение рулей и элеронов"
+              className="tactical-input w-full text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+              Скорость виража
+            </label>
+            <input
+              type="text"
+              value={value.turn_rate}
+              onChange={(e) => patch({ turn_rate: e.target.value })}
+              placeholder="Время разворота на 180° / 360° на крейсерской скорости"
+              className="tactical-input w-full text-xs"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+              Воздушная «змейка»
+            </label>
+            <input
+              type="text"
+              value={value.slalom_radius}
+              onChange={(e) => patch({ slalom_radius: e.target.value })}
+              placeholder="Минимальный радиус поворота при облёте маяков или колец"
+              className="tactical-input w-full text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+              Стабилизация
+            </label>
+            <input
+              type="text"
+              value={value.stabilization}
+              onChange={(e) => patch({ stabilization: e.target.value })}
+              placeholder="Выравнивается сам или раскачивается после сброса управления"
+              className="tactical-input w-full text-xs"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+            Рули на пределе скоростей
+          </label>
+          <input
+            type="text"
+            value={value.speed_limit_handling}
+            onChange={(e) => patch({ speed_limit_handling: e.target.value })}
+            placeholder="Вираж на минимальной скорости у грани сваливания и на полном форсаже"
+            className="tactical-input w-full text-xs"
+          />
+        </div>
+
+        <div>
+          <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+            Живучесть управления
+          </label>
+          <input
+            type="text"
+            value={value.control_survivability}
+            onChange={(e) => patch({ control_survivability: e.target.value })}
+            placeholder="Удержание высоты и курса при отключении двигателя или потере части рулей"
+            className="tactical-input w-full text-xs"
+          />
+        </div>
+
+        <div>
+          <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+            Риск потери управления
+          </label>
+          <input
+            type="text"
+            value={value.spin_risk}
+            onChange={(e) => patch({ spin_risk: e.target.value })}
+            placeholder="Резкий комбинированный манёвр крен + тангаж, проверка на срыв в штопор"
+            className="tactical-input w-full text-xs"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AirTrialsDetails({
+  trials,
+  compact = false,
+}: {
+  trials: AirTrials | null;
+  compact?: boolean;
+}) {
+  if (!trials || !hasAnyAirTrials(trials)) {
+    return (
+      <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.08]">
+        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500 mb-1">
+          Испытания лётной техники
+        </div>
+        <div className="text-xs font-mono text-neutral-500">
+          Протокол лётных испытаний не заполнен.
+        </div>
+      </div>
+    );
+  }
+
+  const rows: { label: string; value: string }[] = [
+    { label: 'Макс. фронтальная скорость', value: trials.max_frontal_speed },
+    { label: 'Устойчивость к ветрам', value: trials.wind_resistance },
+    { label: 'Время отклика', value: trials.response_time },
+    { label: 'Скорость виража', value: trials.turn_rate },
+    { label: 'Воздушная «змейка»', value: trials.slalom_radius },
+    { label: 'Стабилизация', value: trials.stabilization },
+    { label: 'Рули на пределе скоростей', value: trials.speed_limit_handling },
+    { label: 'Живучесть управления', value: trials.control_survivability },
+    { label: 'Риск потери управления', value: trials.spin_risk },
+  ].filter((r) => r.value && r.value.trim().length > 0);
+
+  return (
+    <div
+      className={`rounded-xl bg-white/[0.025] border border-white/[0.1] space-y-3 ${
+        compact ? 'p-3' : 'p-4'
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300">
+          Испытания лётной техники
+        </div>
+        <span className="px-2.5 py-0.5 rounded-full font-mono text-[10px] bg-white/[0.07] text-neutral-200 border border-white/15">
+          Пунктов: {rows.length} / 9
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+        {rows.map((r) => (
+          <div
+            key={r.label}
+            className="p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.06]"
+          >
+            <div className="text-[10px] font-mono text-neutral-500">{r.label}</div>
+            <div className="text-white mt-0.5 leading-snug">{r.value}</div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

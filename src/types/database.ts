@@ -182,6 +182,18 @@ export interface GroundTrials {
   slope_capability: string;
 }
 
+export interface AirTrials {
+  max_frontal_speed: string;
+  wind_resistance: string;
+  response_time: string;
+  turn_rate: string;
+  slalom_radius: string;
+  stabilization: string;
+  speed_limit_handling: string;
+  control_survivability: string;
+  spin_risk: string;
+}
+
 export type VehicleType = 'ground' | 'air' | 'sea' | 'rail';
 export type VehicleStatus =
   | 'operational'
@@ -206,6 +218,7 @@ export interface Vehicle {
   image_url: string;
   notes: string;
   ground_trials?: GroundTrials | null;
+  air_trials?: AirTrials | null;
   created_at: string;
   updated_at: string;
   engineer?: Pick<Profile, 'id' | 'minecraft_nick' | 'callsign'> | null;
@@ -226,6 +239,7 @@ export interface VehicleApplication {
   notes: string;
   image_url: string;
   ground_trials?: GroundTrials | null;
+  air_trials?: AirTrials | null;
   crew_formation_id: string | null;
   home_marker_id: string | null;
   submitted_by: string | null;
