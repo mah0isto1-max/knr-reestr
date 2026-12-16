@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   UserPlus,
@@ -17,6 +17,8 @@ import {
   XCircle,
   Link2,
   Send,
+  Inbox,
+  RefreshCw,
 } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useAuth } from '@/components/AuthProvider';
@@ -48,7 +50,7 @@ interface AdminPanelProps {
   initialDiscordSettings?: DiscordSettings | null;
 }
 
-type AdminTab = 'accounts' | 'ranks' | 'formations' | 'layers' | 'discord';
+type AdminTab = 'accounts' | 'requests' | 'ranks' | 'formations' | 'layers' | 'discord';
 
 export function AdminPanel({
   initialProfiles,
@@ -66,8 +68,25 @@ export function AdminPanel({
   const canFormations = hasPermission(actor, 'manage_formations');
   const canLayers = hasPermission(actor, 'map_manage_layers');
 
+  const [profiles, setProfiles] = useState<Profile[]>(initialProfiles);
+  const [ranks, setRanks] = useState<Rank[]>(initialRanks);
+  const [formations, setFormations] = useState<Formation[]>(initialFormations);
+  const [layers, setLayers] = useState<MapLayer[]>(initialLayers);
+  const [accessRequests, setAccessRequests] = useState<AccessRequest[]>(initialAccessRequests);
+  const [reqRankMap, setReqRankMap] = useState<Record<string, string>>({});
+  const [processingReqId, setProcessingReqId] = useState<string | null>(null);
+  const [refreshingReqs, setRefreshingReqs] = useState(false);
+
+  const pendingRequestsCount = accessRequests.filter((r) => r.status === 'pending').length;
+
   const availableTabs: { id: AdminTab; label: string; icon: typeof Shield; allowed: boolean }[] = [
     { id: 'accounts', label: 'Аккаунты', icon: UserPlus, allowed: canAccounts },
+    {
+      id: 'requests',
+      label: pendingRequestsCount > 0 ? `Заявки (${pendingRequestsCount})` : 'Заявки',
+      icon: Inbox,
+      allowed: canAccounts,
+    },
     { id: 'ranks', label: 'Звания и права', icon: Shield, allowed: canRanks },
     { id: 'formations', label: 'Формирования', icon: Users, allowed: canFormations },
     { id: 'layers', label: 'Карта сервера', icon: Map, allowed: canLayers },
@@ -77,13 +96,25 @@ export function AdminPanel({
   const firstAllowed = availableTabs.find((t) => t.allowed)?.id ?? 'accounts';
   const [tab, setTab] = useState<AdminTab>(firstAllowed);
 
-  const [profiles, setProfiles] = useState<Profile[]>(initialProfiles);
-  const [ranks, setRanks] = useState<Rank[]>(initialRanks);
-  const [formations, setFormations] = useState<Formation[]>(initialFormations);
-  const [layers, setLayers] = useState<MapLayer[]>(initialLayers);
-  const [accessRequests, setAccessRequests] = useState<AccessRequest[]>(initialAccessRequests);
-  const [reqRankMap, setReqRankMap] = useState<Record<string, string>>({});
-  const [processingReqId, setProcessingReqId] = useState<string | null>(null);
+  async function refreshAccessRequests() {
+    setRefreshingReqs(true);
+    try {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from('access_requests')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (data) setAccessRequests(data as AccessRequest[]);
+    } finally {
+      setRefreshingReqs(false);
+    }
+  }
+
+  useEffect(() => {
+    if (canAccounts) {
+      void refreshAccessRequests();
+    }
+  }, [canAccounts]);
 
   const [discordWebhookUrl, setDiscordWebhookUrl] = useState(
     initialDiscordSettings?.webhook_url ?? ''
@@ -648,111 +679,6 @@ export function AdminPanel({
       {/* TAB 1: ACCOUNTS */}
       {tab === 'accounts' && canAccounts && (
         <div className="space-y-6">
-          {/* Pending Discord Access Requests */}
-          {accessRequests.filter((r) => r.status === 'pending').length > 0 && (
-            <div className="panel p-6 space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-white">
-                  Заявки на доступ через Discord
-                </h2>
-                <span className="mono-pill text-[10px]">
-                  Ожидают: {accessRequests.filter((r) => r.status === 'pending').length}
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                {accessRequests
-                  .filter((r) => r.status === 'pending')
-                  .map((reqItem) => {
-                    const selectedRankId =
-                      reqRankMap[reqItem.id] ?? ranks[ranks.length - 1]?.id ?? '';
-                    const busy = processingReqId === reqItem.id;
-                    return (
-                      <div
-                        key={reqItem.id}
-                        className="p-4 rounded-xl bg-white/[0.025] border border-white/[0.1] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-                      >
-                        <div className="flex items-start gap-3 min-w-0">
-                          {reqItem.discord_avatar && (
-                            <img
-                              src={reqItem.discord_avatar}
-                              alt={reqItem.discord_username}
-                              className="w-9 h-9 rounded-full border border-white/15 shrink-0"
-                            />
-                          )}
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-medium text-white">
-                                {reqItem.minecraft_nick}
-                              </span>
-                              {reqItem.callsign && (
-                                <span className="mono-pill text-[10px]">{reqItem.callsign}</span>
-                              )}
-                              <span className="text-xs font-mono text-neutral-400">
-                                Discord: {reqItem.discord_username || reqItem.discord_id || '—'}
-                              </span>
-                            </div>
-                            {reqItem.comment && (
-                              <p className="text-xs text-neutral-400">{reqItem.comment}</p>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          <div className="w-48">
-                            <CustomSelect
-                              value={selectedRankId}
-                              onChange={(val) =>
-                                setReqRankMap((prev) => ({ ...prev, [reqItem.id]: val }))
-                              }
-                              placeholder="Начальное звание"
-                              options={[
-                                { value: '', label: 'Без звания' },
-                                ...ranks.map((r) => ({
-                                  value: r.id,
-                                  label: r.name,
-                                  sublabel: `ранг ${r.rank_order}`,
-                                })),
-                              ]}
-                            />
-                          </div>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void handleReviewAccessRequest(reqItem, 'approve')}
-                            className="btn-primary px-3.5 py-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            Одобрить
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() =>
-                              setDialog({
-                                title: `Отклонить заявку «${reqItem.minecraft_nick}»?`,
-                                description: 'Укажите причину отклонения.',
-                                confirmLabel: 'Отклонить',
-                                inputMode: { placeholder: 'Причина отклонения', minLength: 1 },
-                                onConfirm: (reason) => {
-                                  setDialog(null);
-                                  void handleReviewAccessRequest(reqItem, 'reject', reason ?? '');
-                                },
-                              })
-                            }
-                            className="btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
-                          >
-                            <XCircle className="w-3.5 h-3.5" />
-                            Отклонить
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
-            </div>
-          )}
-
           <form onSubmit={handleCreateAccount} className="panel p-6 space-y-4">
             <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
               Выдача нового аккаунта
@@ -1198,6 +1124,168 @@ export function AdminPanel({
           ))}
         </div>
       )}
+      {/* TAB 1.5: DISCORD ACCESS REQUESTS */}
+      {tab === 'requests' && canAccounts && (
+        <div className="space-y-6">
+          <div className="panel p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-white">
+                  Заявки на доступ через Discord
+                </h2>
+                <p className="text-xs text-neutral-500 mt-1">
+                  Новые игроки после входа через Discord попадают сюда до одобрения командованием.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={refreshingReqs}
+                onClick={() => void refreshAccessRequests()}
+                className="btn-secondary px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshingReqs ? 'animate-spin' : ''}`} />
+                Обновить
+              </button>
+            </div>
+
+            {accessRequests.filter((r) => r.status === 'pending').length === 0 ? (
+              <div className="p-8 rounded-xl bg-white/[0.02] border border-white/[0.07] text-center text-xs font-mono text-neutral-500">
+                Ожидающих заявок пока нет.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {accessRequests
+                  .filter((r) => r.status === 'pending')
+                  .map((reqItem) => {
+                    const selectedRankId =
+                      reqRankMap[reqItem.id] ?? ranks[ranks.length - 1]?.id ?? '';
+                    const busy = processingReqId === reqItem.id;
+                    return (
+                      <div
+                        key={reqItem.id}
+                        className="p-4 rounded-xl bg-white/[0.025] border border-white/[0.1] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                      >
+                        <div className="flex items-start gap-3 min-w-0">
+                          {reqItem.discord_avatar && (
+                            <img
+                              src={reqItem.discord_avatar}
+                              alt={reqItem.discord_username}
+                              className="w-9 h-9 rounded-full border border-white/15 shrink-0"
+                            />
+                          )}
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-medium text-white">
+                                {reqItem.minecraft_nick}
+                              </span>
+                              {reqItem.callsign && (
+                                <span className="mono-pill text-[10px]">{reqItem.callsign}</span>
+                              )}
+                              <span className="text-xs font-mono text-neutral-400">
+                                Discord: {reqItem.discord_username || reqItem.discord_id || '—'}
+                              </span>
+                            </div>
+                            {reqItem.comment && (
+                              <p className="text-xs text-neutral-400">{reqItem.comment}</p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <div className="w-48">
+                            <CustomSelect
+                              value={selectedRankId}
+                              onChange={(val) =>
+                                setReqRankMap((prev) => ({ ...prev, [reqItem.id]: val }))
+                              }
+                              placeholder="Начальное звание"
+                              options={[
+                                { value: '', label: 'Без звания' },
+                                ...ranks.map((r) => ({
+                                  value: r.id,
+                                  label: r.name,
+                                  sublabel: `ранг ${r.rank_order}`,
+                                })),
+                              ]}
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleReviewAccessRequest(reqItem, 'approve')}
+                            className="btn-primary px-3.5 py-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            Одобрить
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              setDialog({
+                                title: `Отклонить заявку «${reqItem.minecraft_nick}»?`,
+                                description: 'Укажите причину отклонения.',
+                                confirmLabel: 'Отклонить',
+                                inputMode: { placeholder: 'Причина отклонения', minLength: 1 },
+                                onConfirm: (reason) => {
+                                  setDialog(null);
+                                  void handleReviewAccessRequest(reqItem, 'reject', reason ?? '');
+                                },
+                              })
+                            }
+                            className="btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            Отклонить
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+          </div>
+
+          {accessRequests.filter((r) => r.status !== 'pending').length > 0 && (
+            <div className="panel p-6 space-y-3">
+              <h3 className="text-[10px] font-mono uppercase tracking-[0.16em] text-neutral-500">
+                История рассмотренных заявок
+              </h3>
+              <div className="space-y-2">
+                {accessRequests
+                  .filter((r) => r.status !== 'pending')
+                  .slice(0, 20)
+                  .map((r) => (
+                    <div
+                      key={r.id}
+                      className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="text-white font-medium">{r.minecraft_nick}</span>
+                        <span className="font-mono text-neutral-500">
+                          ({r.discord_username || r.discord_id || 'Discord'})
+                        </span>
+                        {r.review_comment && (
+                          <span className="text-neutral-400">— {r.review_comment}</span>
+                        )}
+                      </div>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono ${
+                          r.status === 'approved'
+                            ? 'bg-white text-black font-semibold'
+                            : 'bg-white/[0.05] text-neutral-500 border border-white/10'
+                        }`}
+                      >
+                        {r.status === 'approved' ? 'Одобрена' : 'Отклонена'}
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* TAB 5: DISCORD WEBHOOK & MENTIONS */}
       {tab === 'discord' && canAccounts && (
         <form onSubmit={handleSaveDiscordSettings} className="panel p-6 space-y-5 max-w-2xl">
