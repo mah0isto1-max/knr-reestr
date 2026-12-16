@@ -1772,7 +1772,7 @@ function GroundTrialsForm({
               type="text"
               value={value.highway_speed}
               onChange={(e) => patch({ highway_speed: e.target.value })}
-              placeholder="45 км/ч"
+              placeholder="18 м/с"
               className="tactical-input w-full text-xs"
             />
           </div>
@@ -1810,7 +1810,7 @@ function GroundTrialsForm({
               type="text"
               value={value.water_speed}
               onChange={(e) => patch({ water_speed: e.target.value })}
-              placeholder="10 км/ч"
+              placeholder="5 м/с"
               className="tactical-input w-full text-xs"
             />
           </div>
@@ -2095,7 +2095,7 @@ function AirTrialsForm({
               type="text"
               value={value.wind_resistance}
               onChange={(e) => patch({ wind_resistance: e.target.value })}
-              placeholder="Стабилен при боковом ветре, снос минимальный"
+              placeholder="Устойчив / снос"
               className="tactical-input w-full text-xs"
             />
           </div>
@@ -2117,7 +2117,7 @@ function AirTrialsForm({
               type="text"
               value={value.response_time}
               onChange={(e) => patch({ response_time: e.target.value })}
-              placeholder="Реакция борта на резкое отклонение рулей и элеронов"
+              placeholder="0.3 сек"
               className="tactical-input w-full text-xs"
             />
           </div>
@@ -2129,7 +2129,7 @@ function AirTrialsForm({
               type="text"
               value={value.turn_rate}
               onChange={(e) => patch({ turn_rate: e.target.value })}
-              placeholder="Время разворота на 180° / 360° на крейсерской скорости"
+              placeholder="180° — 4 сек"
               className="tactical-input w-full text-xs"
             />
           </div>
@@ -2144,7 +2144,7 @@ function AirTrialsForm({
               type="text"
               value={value.slalom_radius}
               onChange={(e) => patch({ slalom_radius: e.target.value })}
-              placeholder="Минимальный радиус поворота при облёте маяков или колец"
+              placeholder="Радиус 25 м"
               className="tactical-input w-full text-xs"
             />
           </div>
@@ -2156,7 +2156,7 @@ function AirTrialsForm({
               type="text"
               value={value.stabilization}
               onChange={(e) => patch({ stabilization: e.target.value })}
-              placeholder="Выравнивается сам или раскачивается после сброса управления"
+              placeholder="Выравнивается сам"
               className="tactical-input w-full text-xs"
             />
           </div>
@@ -2170,7 +2170,7 @@ function AirTrialsForm({
             type="text"
             value={value.speed_limit_handling}
             onChange={(e) => patch({ speed_limit_handling: e.target.value })}
-            placeholder="Вираж на минимальной скорости у грани сваливания и на полном форсаже"
+            placeholder="У грани сваливания / на форсаже"
             className="tactical-input w-full text-xs"
           />
         </div>
@@ -2183,7 +2183,7 @@ function AirTrialsForm({
             type="text"
             value={value.control_survivability}
             onChange={(e) => patch({ control_survivability: e.target.value })}
-            placeholder="Удержание высоты и курса при отключении двигателя или потере части рулей"
+            placeholder="Без 1 двигателя или части рулей"
             className="tactical-input w-full text-xs"
           />
         </div>
@@ -2196,7 +2196,7 @@ function AirTrialsForm({
             type="text"
             value={value.spin_risk}
             onChange={(e) => patch({ spin_risk: e.target.value })}
-            placeholder="Резкий комбинированный манёвр крен + тангаж, проверка на срыв в штопор"
+            placeholder="Крен + тангаж, срыв в штопор"
             className="tactical-input w-full text-xs"
           />
         </div>

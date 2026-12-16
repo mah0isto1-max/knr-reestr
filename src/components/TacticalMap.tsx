@@ -651,31 +651,35 @@ export function TacticalMap({
         const pingIcon = L.divIcon({
           className: 'knr-temp-ping',
           html: `
-            <div style="position:relative;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);pointer-events:none;">
-              <div style="position:relative;width:14px;height:14px;">
+            <div style="position:relative;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-10px);pointer-events:none;">
+              <div style="position:relative;width:12px;height:12px;display:flex;align-items:center;justify-content:center;">
                 <span class="knr-ping-ring"></span>
-                <div style="position:absolute;inset:0;border-radius:9999px;background:#ffffff;box-shadow:0 0 16px rgba(255,255,255,0.95);"></div>
+                <div style="width:12px;height:12px;border-radius:9999px;background:#0a0a0c;border:1.5px solid #ffffff;box-shadow:0 0 12px rgba(255,255,255,0.65);display:flex;align-items:center;justify-content:center;">
+                  <div style="width:4px;height:4px;border-radius:9999px;background:#ffffff;"></div>
+                </div>
               </div>
               <div style="
-                margin-top:8px;
-                padding:3px 9px;
-                border-radius:9999px;
-                background:rgba(255,255,255,0.96);
-                color:#070708;
-                font-size:10px;
-                font-weight:600;
-                font-family:monospace;
+                margin-top:6px;
+                padding:4px 8px;
+                border-radius:10px;
+                background:rgba(10,10,12,0.92);
+                border:1px solid rgba(255,255,255,0.2);
+                box-shadow:0 8px 22px rgba(0,0,0,0.75);
+                backdrop-filter:blur(6px);
+                display:flex;
+                flex-direction:column;
+                align-items:center;
+                gap:2px;
                 white-space:nowrap;
-                box-shadow:0 6px 20px rgba(0,0,0,0.65);
-              ">${escapeHtml(p.title)} · ${mins}:${secs}</div>
-              <div style="
-                margin-top:2px;
-                font-size:9px;
-                font-family:monospace;
-                color:rgba(255,255,255,0.75);
-                text-shadow:0 1px 4px #000;
-                white-space:nowrap;
-              ">${escapeHtml(meta.author)} (${p.coord_x}, ${p.coord_z})</div>
+              ">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span style="font-size:10px;font-weight:500;color:#fafafa;letter-spacing:0.01em;">${escapeHtml(p.title)}</span>
+                  <span style="font-size:9px;font-family:monospace;color:#fafafa;background:rgba(255,255,255,0.12);padding:1px 5px;border-radius:9999px;">${mins}:${secs}</span>
+                </div>
+                <div style="font-size:9px;font-family:monospace;color:rgba(255,255,255,0.52);">
+                  ${escapeHtml(meta.author)} · ${p.coord_x}, ${p.coord_z}
+                </div>
+              </div>
             </div>
           `,
           iconSize: [0, 0],
