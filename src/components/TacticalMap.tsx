@@ -372,7 +372,11 @@ export function TacticalMap({
       minZoom: -5,
       maxZoom: 3,
       zoomSnap: 0.25,
-      zoomDelta: 0.5,
+      zoomDelta: 0.25,
+      wheelPxPerZoomLevel: 90,
+      zoomAnimation: false,
+      markerZoomAnimation: false,
+      fadeAnimation: false,
       attributionControl: false,
       center: [0, 0],
       zoom: -2,
@@ -1175,9 +1179,9 @@ export function TacticalMap({
     selectedMarker && (canModerateAll || selectedMarker.created_by === profile?.id);
 
   return (
-    <div className="flex flex-col lg:flex-row flex-1 h-[calc(100vh-4.6rem)] w-full overflow-hidden">
+    <div className="flex flex-col lg:flex-row h-[calc(100dvh-73px)] max-h-[calc(100dvh-73px)] w-full overflow-hidden">
       {/* Left Panel */}
-      <div className="w-full lg:w-80 xl:w-96 bg-[#0a0a0c] border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col shrink-0 max-h-[42vh] lg:max-h-none">
+      <div className="w-full lg:w-80 xl:w-96 bg-[#0a0a0c] border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col shrink-0 min-h-0 max-h-[42dvh] lg:h-full lg:max-h-full overflow-hidden">
         <div className="p-4 border-b border-white/[0.08] space-y-3">
           <div className="flex items-center justify-between">
             <h1 className="text-xs font-mono uppercase tracking-[0.16em] text-white font-medium">
@@ -1279,7 +1283,7 @@ export function TacticalMap({
         </div>
 
         {/* Markers List */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
+        <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-1.5">
           {visibleMarkers.length === 0 ? (
             <div className="text-center text-xs font-mono text-neutral-600 py-8">
               Меток пока нет.
