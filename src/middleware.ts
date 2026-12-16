@@ -15,6 +15,24 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // If Supabase redirected an OAuth callback (?code=...) to Site URL (/), forward it to /auth/callback
+  if (pathname === '/' && request.nextUrl.searchParams.has('code')) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/auth/callback';
+    return NextResponse.redirect(url);
+  }
+
+  // Forward OAuth errors on / directly to /login so the user sees the exact reason
+  if (
+    pathname === '/' &&
+    (request.nextUrl.searchParams.has('error') ||
+      request.nextUrl.searchParams.has('error_description'))
+  ) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/login';
+    return NextResponse.redirect(url);
+  }
+
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 

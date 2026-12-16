@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
@@ -25,6 +25,14 @@ export default function LoginPage() {
   const [discordLoading, setDiscordLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const errParam = params.get('error_description') || params.get('error');
+    if (errParam) {
+      setError(`Ошибка Discord: ${errParam}`);
+    }
+  }, []);
 
   async function handleDiscordLogin() {
     setError(null);
@@ -327,18 +335,18 @@ export default function LoginPage() {
           )}
         </div>
 
-        {/* Discreet hidden first-launch bootstrap trigger */}
+        {/* Discreet first-launch bootstrap button */}
         {mode === 'login' && (
-          <div className="text-center pt-2">
+          <div className="text-center pt-1">
             <button
               type="button"
               onClick={() => {
                 setMode('bootstrap');
                 setError(null);
               }}
-              className="text-[10px] font-mono text-neutral-800 hover:text-neutral-500 transition-colors cursor-pointer select-none"
+              className="text-[11px] font-mono text-neutral-600/55 hover:text-neutral-300 transition-colors cursor-pointer select-none"
             >
-              init
+              Первый запуск?
             </button>
           </div>
         )}

@@ -1,20 +1,46 @@
-import { NextResponse } from 'next/server';
-import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { createServerClient, type CookieOptions } from '@supabase/ssr';
+import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
+  const oauthError = searchParams.get('error_description') || searchParams.get('error');
 
-  if (!code) {
-    return NextResponse.redirect(`${origin}/login?error=discord_no_code`);
+  if (oauthError) {
+    return NextResponse.redirect(
+      `${origin}/login?error=${encodeURIComponent(oauthError)}`
+    );
   }
 
-  const supabase = await createServerSupabaseClient();
+  if (!code) {
+    return NextResponse.redirect(
+      `${origin}/login?error=${encodeURIComponent('Discord не вернул код авторизации')}`
+    );
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+
+  const cookiesToApply: { name: string; value: string; options: CookieOptions }[] = [];
+
+  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
+        cookiesToApply.push(...cookiesToSet);
+      },
+    },
+  });
+
   const { error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (error) {
-    return NextResponse.redirect(`${origin}/login?error=discord_auth_failed`);
+    return NextResponse.redirect(
+      `${origin}/login?error=${encodeURIComponent(error.message)}`
+    );
   }
 
   const {
@@ -22,7 +48,9 @@ export async function GET(request: Request) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.redirect(`${origin}/login?error=discord_no_user`);
+    return NextResponse.redirect(
+      `${origin}/login?error=${encodeURIComponent('Не удалось получить сессию Discord')}`
+    );
   }
 
   const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
@@ -30,6 +58,8 @@ export async function GET(request: Request) {
   const discordUsername = String(
     meta.full_name || meta.user_name || meta.name || meta.preferred_username || ''
   ).trim();
+
+  let redirectPath = '/pending';
 
   try {
     const admin = createAdminClient();
@@ -52,11 +82,15 @@ export async function GET(request: Request) {
           })
           .eq('id', user.id);
       }
-      return NextResponse.redirect(`${origin}/`);
+      redirectPath = '/';
     }
   } catch {
-    // Fallback to pending screen
+    redirectPath = '/pending';
   }
 
-  return NextResponse.redirect(`${origin}/pending`);
+  const response = NextResponse.redirect(`${origin}${redirectPath}`);
+  for (const { name, value, options } of cookiesToApply) {
+    response.cookies.set(name, value, options);
+  }
+  return response;
 }
