@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Award, AlertOctagon, Save, Plus, Check, Copy } from 'lucide-react';
+import { ArrowLeft, Award, AlertOctagon, Save, Plus, Check, Copy, Shield } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useAuth } from '@/components/AuthProvider';
 import { canManageTarget, getRankOrder, hasPermission } from '@/lib/permissions';
@@ -14,6 +14,7 @@ import {
 } from '@/lib/constants';
 import { PlayerPicker } from '@/components/PlayerPicker';
 import { CustomSelect } from '@/components/CustomSelect';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import type {
   AwardReprimand,
   Formation,
@@ -44,8 +45,10 @@ export function PersonnelDossier({
   vehicles,
 }: PersonnelDossierProps) {
   const router = useRouter();
-  const { profile: actor, onlineUserIds } = useAuth();
+  const { profile: actor, onlineUserIds, refreshProfile } = useAuth();
   const isTargetOnline = onlineUserIds.has(target.id);
+  const [elevateOpen, setElevateOpen] = useState(false);
+  const [elevateMsg, setElevateMsg] = useState<string | null>(null);
 
   const isSelf = actor?.id === target.id;
   const canPromote =
@@ -370,6 +373,19 @@ export function PersonnelDossier({
                   Заместитель: {deputy.minecraft_nick}
                 </Link>
               )}
+              {isSelf && !actor?.is_superadmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setElevateMsg(null);
+                    setElevateOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 text-neutral-600 hover:text-neutral-200 transition-colors cursor-pointer"
+                >
+                  <Shield className="w-3 h-3" /> Права ОГ
+                </button>
+              )}
+              {elevateMsg && <span className="text-white">{elevateMsg}</span>}
             </div>
           </div>
         </div>
@@ -779,6 +795,35 @@ export function PersonnelDossier({
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={elevateOpen}
+        title="Выдача полных прав ОГ"
+        description="Введите BOOTSTRAP_SECRET сервера, чтобы выдать вашему аккаунту все права."
+        confirmLabel="Активировать права"
+        inputMode={{
+          placeholder: 'BOOTSTRAP_SECRET',
+          type: 'password',
+          minLength: 1,
+        }}
+        onConfirm={async (secret) => {
+          setElevateOpen(false);
+          const res = await fetch('/api/admin/elevate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ secret }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            setElevateMsg(data.error || 'Неверный секрет');
+            return;
+          }
+          setElevateMsg('Полные права ОГ активированы');
+          await refreshProfile();
+          router.refresh();
+        }}
+        onCancel={() => setElevateOpen(false)}
+      />
     </div>
   );
 }

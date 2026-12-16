@@ -192,6 +192,7 @@ export function AdminPanel({
   const [newRankName, setNewRankName] = useState('');
   const [newRankOrder, setNewRankOrder] = useState('20');
   const [newRankDesc, setNewRankDesc] = useState('');
+  const [selectedRankId, setSelectedRankId] = useState<string>(initialRanks[0]?.id ?? '');
 
   const [newFormName, setNewFormName] = useState('');
   const [newFormMaxMembers, setNewFormMaxMembers] = useState('3');
@@ -826,123 +827,274 @@ export function AdminPanel({
       )}
 
       {/* TAB 2: RANKS */}
-      {tab === 'ranks' && canRanks && (
-        <div className="space-y-6">
-          <form onSubmit={handleCreateRank} className="panel p-6 space-y-3">
-            <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
-              Новое звание
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <input
-                type="text"
-                required
-                value={newRankName}
-                onChange={(e) => setNewRankName(e.target.value)}
-                placeholder="Название звания"
-                className="tactical-input"
-              />
-              <input
-                type="number"
-                required
-                value={newRankOrder}
-                onChange={(e) => setNewRankOrder(e.target.value)}
-                placeholder="Ранг"
-                className="tactical-input font-mono"
-              />
-              <input
-                type="text"
-                value={newRankDesc}
-                onChange={(e) => setNewRankDesc(e.target.value)}
-                placeholder="Описание"
-                className="tactical-input"
-              />
-              <button
-                type="submit"
-                className="btn-primary px-4 py-2 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" /> Добавить
-              </button>
-            </div>
-          </form>
+      {tab === 'ranks' && canRanks && (() => {
+        const allPermKeys = Object.keys(PERMISSION_LABELS) as PermissionKey[];
+        const permGroups: { title: string; keys: PermissionKey[] }[] = [
+          {
+            title: 'Карта',
+            keys: [
+              'map_place_own',
+              'map_draw',
+              'map_moderate_all',
+              'map_see_classified',
+              'map_manage_layers',
+            ],
+          },
+          {
+            title: 'Техника и гранты',
+            keys: ['transport_manage', 'transport_approve', 'grants_approve'],
+          },
+          {
+            title: 'Личный состав',
+            keys: ['personnel_promote', 'personnel_awards', 'manage_formations'],
+          },
+          {
+            title: 'Управление ОГ',
+            keys: ['manage_ranks', 'manage_accounts'],
+          },
+        ];
 
-          <div className="space-y-4">
-            {ranks.map((rank) => (
-              <div key={rank.id} className="panel p-6 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <input
-                      type="text"
-                      value={rank.name}
-                      onChange={(e) => updateLocalRank(rank.id, { name: e.target.value })}
-                      className="tactical-input font-medium w-56"
-                    />
-                    <div className="flex items-center gap-1.5 font-mono text-xs text-neutral-400">
-                      <span>Ранг</span>
-                      <input
-                        type="number"
-                        value={rank.rank_order}
-                        onChange={(e) =>
-                          updateLocalRank(rank.id, {
-                            rank_order: parseInt(e.target.value, 10) || 0,
-                          })
-                        }
-                        className="tactical-input w-20 font-mono text-center"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleSaveRank(rank)}
-                      className="btn-primary px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Save className="w-3.5 h-3.5" /> Сохранить
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteRank(rank)}
-                      className="btn-secondary p-2 text-neutral-400 hover:text-white cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+        const activeRank = ranks.find((r) => r.id === selectedRankId) ?? ranks[0] ?? null;
+        const activeCount = activeRank
+          ? allPermKeys.filter((k) => Boolean(activeRank.permissions?.[k])).length
+          : 0;
+
+        const setAllPerms = (rank: Rank, enabled: boolean) => {
+          const nextPerms: RankPermissions = { ...DEFAULT_PERMISSIONS };
+          for (const k of allPermKeys) nextPerms[k] = enabled;
+          updateLocalRank(rank.id, { permissions: nextPerms });
+        };
+
+        return (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Column: Ranks List + Create Rank */}
+            <div className="lg:col-span-4 space-y-4">
+              <div className="panel p-4 space-y-2">
+                <div className="flex items-center justify-between px-1 pb-2 border-b border-white/[0.08]">
+                  <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-neutral-400">
+                    Звания КНР
+                  </span>
+                  <span className="text-[10px] font-mono text-neutral-500">
+                    {ranks.length} шт.
+                  </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  {(Object.keys(PERMISSION_LABELS) as PermissionKey[]).map((key) => {
-                    const checked = Boolean(rank.permissions?.[key]);
+                <div className="space-y-1.5 max-h-[420px] overflow-y-auto pr-1">
+                  {ranks.map((r) => {
+                    const isSelected = activeRank?.id === r.id;
+                    const count = allPermKeys.filter((k) => Boolean(r.permissions?.[k])).length;
                     return (
-                      <label
-                        key={key}
-                        className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-colors ${
-                          checked
-                            ? 'bg-white/[0.07] border-white/30'
-                            : 'bg-white/[0.02] border-white/[0.06] hover:border-white/15'
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => setSelectedRankId(r.id)}
+                        className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                          isSelected
+                            ? 'bg-white text-black border-white'
+                            : 'bg-white/[0.02] text-white border-white/[0.07] hover:border-white/25'
                         }`}
                       >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleRankPermission(rank, key)}
-                          className="mt-0.5 accent-white"
-                        />
-                        <div>
-                          <div className="text-xs font-medium text-white">
-                            {PERMISSION_LABELS[key].label}
-                          </div>
-                          <div className="text-[11px] text-neutral-500">
-                            {PERMISSION_LABELS[key].hint}
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium truncate">{r.name}</div>
+                          <div
+                            className={`text-[10px] font-mono mt-0.5 ${
+                              isSelected ? 'text-black/65' : 'text-neutral-500'
+                            }`}
+                          >
+                            Ранг {r.rank_order}
                           </div>
                         </div>
-                      </label>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-mono shrink-0 ${
+                            isSelected
+                              ? 'bg-black/10 text-black font-semibold'
+                              : 'bg-white/[0.05] text-neutral-400'
+                          }`}
+                        >
+                          {count}/{allPermKeys.length}
+                        </span>
+                      </button>
                     );
                   })}
                 </div>
               </div>
-            ))}
+
+              <form onSubmit={handleCreateRank} className="panel p-4 space-y-3">
+                <h2 className="text-[10px] font-mono uppercase tracking-[0.16em] text-neutral-400">
+                  Добавить звание
+                </h2>
+                <input
+                  type="text"
+                  required
+                  value={newRankName}
+                  onChange={(e) => setNewRankName(e.target.value)}
+                  placeholder="Название звания"
+                  className="tactical-input w-full text-xs"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="number"
+                    required
+                    value={newRankOrder}
+                    onChange={(e) => setNewRankOrder(e.target.value)}
+                    placeholder="Ранг"
+                    className="tactical-input w-full font-mono text-xs"
+                  />
+                  <button
+                    type="submit"
+                    className="btn-primary px-3 py-2 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Создать
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={newRankDesc}
+                  onChange={(e) => setNewRankDesc(e.target.value)}
+                  placeholder="Краткое описание"
+                  className="tactical-input w-full text-xs"
+                />
+              </form>
+            </div>
+
+            {/* Right Column: Selected Rank Permissions Matrix */}
+            <div className="lg:col-span-8">
+              {!activeRank ? (
+                <div className="panel p-10 text-center text-xs font-mono text-neutral-500">
+                  Выберите или создайте звание слева.
+                </div>
+              ) : (
+                <div className="panel p-6 space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-white/[0.08]">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+                      <div className="sm:col-span-2">
+                        <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500 mb-1">
+                          Название звания
+                        </label>
+                        <input
+                          type="text"
+                          value={activeRank.name}
+                          onChange={(e) =>
+                            updateLocalRank(activeRank.id, { name: e.target.value })
+                          }
+                          className="tactical-input w-full font-medium"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500 mb-1">
+                          Уровень ранга
+                        </label>
+                        <input
+                          type="number"
+                          value={activeRank.rank_order}
+                          onChange={(e) =>
+                            updateLocalRank(activeRank.id, {
+                              rank_order: parseInt(e.target.value, 10) || 0,
+                            })
+                          }
+                          className="tactical-input w-full font-mono text-center"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleSaveRank(activeRank)}
+                        className="btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Save className="w-3.5 h-3.5" /> Сохранить
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteRank(activeRank)}
+                        title="Удалить звание"
+                        className="btn-secondary p-2 text-neutral-400 hover:text-white cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Quick Bulk Controls */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-mono text-neutral-400">
+                      Активных прав: <span className="text-white">{activeCount}</span> /{' '}
+                      {allPermKeys.length}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setAllPerms(activeRank, true)}
+                        className="btn-secondary px-3 py-1 text-[11px] font-mono cursor-pointer"
+                      >
+                        Включить все
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAllPerms(activeRank, false)}
+                        className="btn-secondary px-3 py-1 text-[11px] font-mono cursor-pointer"
+                      >
+                        Сбросить все
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Grouped Toggle Switches */}
+                  <div className="space-y-5">
+                    {permGroups.map((group) => (
+                      <div key={group.title} className="space-y-2.5">
+                        <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-neutral-500">
+                          {group.title}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {group.keys.map((key) => {
+                            const checked = Boolean(activeRank.permissions?.[key]);
+                            return (
+                              <button
+                                key={key}
+                                type="button"
+                                onClick={() => toggleRankPermission(activeRank, key)}
+                                className={`text-left flex items-center justify-between gap-3 p-3.5 rounded-xl border transition-all cursor-pointer ${
+                                  checked
+                                    ? 'bg-white/[0.06] border-white/25'
+                                    : 'bg-white/[0.015] border-white/[0.06] hover:border-white/15'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-xs font-medium text-white">
+                                    {PERMISSION_LABELS[key].label}
+                                  </div>
+                                  <div className="text-[11px] text-neutral-500 mt-0.5 leading-snug">
+                                    {PERMISSION_LABELS[key].hint}
+                                  </div>
+                                </div>
+                                <span
+                                  className={`w-9 h-5 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
+                                    checked
+                                      ? 'bg-white justify-end'
+                                      : 'bg-white/[0.1] justify-start'
+                                  }`}
+                                >
+                                  <span
+                                    className={`w-4 h-4 rounded-full transition-colors ${
+                                      checked ? 'bg-black' : 'bg-neutral-500'
+                                    }`}
+                                  />
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* TAB 3: FORMATIONS */}
       {tab === 'formations' && canFormations && (

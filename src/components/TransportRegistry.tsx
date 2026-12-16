@@ -642,6 +642,9 @@ export function TransportRegistry({
           <h1 className="text-3xl sm:text-4xl font-medium tracking-[-0.03em] text-white">
             Реестр транспорта
           </h1>
+          <p className="text-xs text-neutral-400">
+            Регистрации подлежит только уже построенный транспорт, ожидающий постановки на учёт.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -1336,6 +1339,12 @@ export function TransportRegistry({
             {error && (
               <div className="p-3 rounded-lg bg-white/[0.06] border border-white/20 text-xs text-white">
                 {error}
+              </div>
+            )}
+
+            {editorMode === 'application' && (
+              <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.1] text-xs text-neutral-300">
+                Регистрации подлежит только уже построенный транспорт, ожидающий постановки на учёт.
               </div>
             )}
 
