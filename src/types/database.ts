@@ -49,6 +49,8 @@ export interface Profile {
   status: PersonnelStatus;
   is_superadmin: boolean;
   notes: string;
+  discord_id?: string;
+  discord_username?: string;
   joined_at: string;
   updated_at: string;
   rank?: Rank | null;
@@ -267,4 +269,27 @@ export interface GrantProject {
   created_at: string;
   submitter?: Pick<Profile, 'id' | 'minecraft_nick' | 'callsign'> | null;
   reviewer?: Pick<Profile, 'id' | 'minecraft_nick' | 'callsign'> | null;
+}
+
+export interface AccessRequest {
+  id: string;
+  auth_user_id: string;
+  discord_id: string;
+  discord_username: string;
+  discord_avatar: string;
+  minecraft_nick: string;
+  callsign: string;
+  comment: string;
+  status: ApplicationStatus;
+  review_comment: string;
+  reviewed_by: string | null;
+  created_at: string;
+}
+
+export interface DiscordSettings {
+  id: number;
+  webhook_url: string;
+  command_role_id: string;
+  enabled: boolean;
+  updated_at: string;
 }

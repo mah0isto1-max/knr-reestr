@@ -158,6 +158,19 @@ export function PersonnelDossier({
         if (histRow) {
           setHistory((prev) => [histRow as RankHistoryEntry, ...prev]);
         }
+        const oldRankName = ranks.find((r) => r.id === target.rank_id)?.name ?? 'Без звания';
+        const newRankName = ranks.find((r) => r.id === rankId)?.name ?? 'Без звания';
+        void fetch('/api/discord/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            event: 'rank_changed',
+            targetProfileId: target.id,
+            oldRank: oldRankName,
+            newRank: newRankName,
+            reason: rankReason.trim() || 'Приказ командования',
+          }),
+        });
         setRankReason('');
       }
 
@@ -211,6 +224,17 @@ export function PersonnelDossier({
 
       if (!error && data) {
         setAwards((prev) => [data as AwardReprimand, ...prev]);
+        void fetch('/api/discord/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            event: 'award_issued',
+            targetProfileId: target.id,
+            kind: newRecordKind,
+            title: newRecordTitle.trim(),
+            reason: newRecordDesc.trim(),
+          }),
+        });
         setNewRecordTitle('');
         setNewRecordDesc('');
       }

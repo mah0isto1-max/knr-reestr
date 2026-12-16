@@ -4,10 +4,11 @@ import { NextResponse, type NextRequest } from 'next/server';
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Always allow public technical endpoints & static assets
+  // Always allow public technical endpoints, OAuth callback & static assets
   if (
     pathname.startsWith('/api/health') ||
     pathname.startsWith('/api/admin/bootstrap') ||
+    pathname.startsWith('/auth/callback') ||
     pathname.startsWith('/_next') ||
     pathname === '/favicon.ico'
   ) {

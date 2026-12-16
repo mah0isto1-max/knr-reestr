@@ -12,6 +12,11 @@ import {
   Save,
   Plus,
   Upload,
+  Bell,
+  Check,
+  XCircle,
+  Link2,
+  Send,
 } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useAuth } from '@/components/AuthProvider';
@@ -24,6 +29,8 @@ import { PlayerPicker } from '@/components/PlayerPicker';
 import { CustomSelect } from '@/components/CustomSelect';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import type {
+  AccessRequest,
+  DiscordSettings,
   Formation,
   MapLayer,
   PermissionKey,
@@ -37,15 +44,19 @@ interface AdminPanelProps {
   initialRanks: Rank[];
   initialFormations: Formation[];
   initialLayers: MapLayer[];
+  initialAccessRequests?: AccessRequest[];
+  initialDiscordSettings?: DiscordSettings | null;
 }
 
-type AdminTab = 'accounts' | 'ranks' | 'formations' | 'layers';
+type AdminTab = 'accounts' | 'ranks' | 'formations' | 'layers' | 'discord';
 
 export function AdminPanel({
   initialProfiles,
   initialRanks,
   initialFormations,
   initialLayers,
+  initialAccessRequests = [],
+  initialDiscordSettings = null,
 }: AdminPanelProps) {
   const router = useRouter();
   const { profile: actor, refreshProfile } = useAuth();
@@ -60,6 +71,7 @@ export function AdminPanel({
     { id: 'ranks', label: 'Звания и права', icon: Shield, allowed: canRanks },
     { id: 'formations', label: 'Формирования', icon: Users, allowed: canFormations },
     { id: 'layers', label: 'Карта сервера', icon: Map, allowed: canLayers },
+    { id: 'discord', label: 'Discord', icon: Bell, allowed: canAccounts },
   ];
 
   const firstAllowed = availableTabs.find((t) => t.allowed)?.id ?? 'accounts';
@@ -69,6 +81,21 @@ export function AdminPanel({
   const [ranks, setRanks] = useState<Rank[]>(initialRanks);
   const [formations, setFormations] = useState<Formation[]>(initialFormations);
   const [layers, setLayers] = useState<MapLayer[]>(initialLayers);
+  const [accessRequests, setAccessRequests] = useState<AccessRequest[]>(initialAccessRequests);
+  const [reqRankMap, setReqRankMap] = useState<Record<string, string>>({});
+  const [processingReqId, setProcessingReqId] = useState<string | null>(null);
+
+  const [discordWebhookUrl, setDiscordWebhookUrl] = useState(
+    initialDiscordSettings?.webhook_url ?? ''
+  );
+  const [discordRoleId, setDiscordRoleId] = useState(
+    initialDiscordSettings?.command_role_id ?? ''
+  );
+  const [discordEnabled, setDiscordEnabled] = useState(
+    initialDiscordSettings?.enabled ?? true
+  );
+  const [savingDiscord, setSavingDiscord] = useState(false);
+  const [testingDiscord, setTestingDiscord] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{
     title: string;
@@ -143,6 +170,133 @@ export function AdminPanel({
   function showNotice(text: string) {
     setNotice(text);
     setTimeout(() => setNotice(null), 4000);
+  }
+
+  async function handleReviewAccessRequest(
+    reqItem: AccessRequest,
+    action: 'approve' | 'reject',
+    reviewComment = ''
+  ) {
+    setProcessingReqId(reqItem.id);
+    try {
+      const chosenRankId =
+        reqRankMap[reqItem.id] ?? ranks[ranks.length - 1]?.id ?? '';
+      const res = await fetch('/api/access-requests', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: reqItem.id,
+          action,
+          rank_id: chosenRankId || null,
+          review_comment: reviewComment,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showNotice(`Ошибка: ${data.error || 'не удалось обработать заявку'}`);
+        return;
+      }
+      setAccessRequests((prev) =>
+        prev.map((r) =>
+          r.id === reqItem.id
+            ? { ...r, status: action === 'approve' ? 'approved' : 'rejected', review_comment: reviewComment }
+            : r
+        )
+      );
+      if (action === 'approve') {
+        const supabase = createClient();
+        const { data: freshProfiles } = await supabase
+          .from('profiles')
+          .select('*, rank:ranks(*), formation:formations(*)')
+          .order('joined_at', { ascending: false });
+        if (freshProfiles) setProfiles(freshProfiles as Profile[]);
+      }
+      showNotice(
+        action === 'approve'
+          ? `Заявка «${reqItem.minecraft_nick}» одобрена, доступ открыт.`
+          : `Заявка «${reqItem.minecraft_nick}» отклонена.`
+      );
+      router.refresh();
+    } finally {
+      setProcessingReqId(null);
+    }
+  }
+
+  function handleSetDiscordId(p: Profile) {
+    setDialog({
+      title: `Discord ID для ${p.minecraft_nick}`,
+      description: 'Вставьте числовой Discord User ID (ПКМ по профилю в Discord → Копировать ID). Оставьте пустым, чтобы отвязать.',
+      confirmLabel: 'Сохранить',
+      inputMode: {
+        placeholder: p.discord_id || '123456789012345678',
+        type: 'text',
+        minLength: 0,
+      },
+      onConfirm: async (val) => {
+        setDialog(null);
+        const clean = (val ?? '').trim();
+        const supabase = createClient();
+        const { error } = await supabase
+          .from('profiles')
+          .update({ discord_id: clean })
+          .eq('id', p.id);
+        if (error) {
+          showNotice(`Ошибка: ${error.message}`);
+          return;
+        }
+        setProfiles((prev) =>
+          prev.map((item) => (item.id === p.id ? { ...item, discord_id: clean } : item))
+        );
+        showNotice(clean ? `Discord ID привязан к ${p.minecraft_nick}.` : `Discord ID отвязан.`);
+        router.refresh();
+      },
+    });
+  }
+
+  async function handleSaveDiscordSettings(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingDiscord(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from('discord_settings')
+        .upsert(
+          {
+            id: 1,
+            webhook_url: discordWebhookUrl.trim(),
+            command_role_id: discordRoleId.trim(),
+            enabled: discordEnabled,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        );
+      if (error) {
+        showNotice(`Ошибка: ${error.message}`);
+      } else {
+        showNotice('Настройки Discord сохранены.');
+      }
+    } finally {
+      setSavingDiscord(false);
+    }
+  }
+
+  async function handleTestDiscordWebhook() {
+    setTestingDiscord(true);
+    try {
+      const res = await fetch('/api/discord/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event: 'test' }),
+      });
+      const data = await res.json();
+      if (data.sent) {
+        showNotice('Тестовое уведомление отправлено в Discord.');
+      } else {
+        showNotice(data.error || 'Webhook не настроен или уведомления выключены.');
+      }
+    } finally {
+      setTestingDiscord(false);
+    }
   }
 
   async function handleCreateAccount(e: React.FormEvent) {
@@ -494,6 +648,111 @@ export function AdminPanel({
       {/* TAB 1: ACCOUNTS */}
       {tab === 'accounts' && canAccounts && (
         <div className="space-y-6">
+          {/* Pending Discord Access Requests */}
+          {accessRequests.filter((r) => r.status === 'pending').length > 0 && (
+            <div className="panel p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-white">
+                  Заявки на доступ через Discord
+                </h2>
+                <span className="mono-pill text-[10px]">
+                  Ожидают: {accessRequests.filter((r) => r.status === 'pending').length}
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                {accessRequests
+                  .filter((r) => r.status === 'pending')
+                  .map((reqItem) => {
+                    const selectedRankId =
+                      reqRankMap[reqItem.id] ?? ranks[ranks.length - 1]?.id ?? '';
+                    const busy = processingReqId === reqItem.id;
+                    return (
+                      <div
+                        key={reqItem.id}
+                        className="p-4 rounded-xl bg-white/[0.025] border border-white/[0.1] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                      >
+                        <div className="flex items-start gap-3 min-w-0">
+                          {reqItem.discord_avatar && (
+                            <img
+                              src={reqItem.discord_avatar}
+                              alt={reqItem.discord_username}
+                              className="w-9 h-9 rounded-full border border-white/15 shrink-0"
+                            />
+                          )}
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-medium text-white">
+                                {reqItem.minecraft_nick}
+                              </span>
+                              {reqItem.callsign && (
+                                <span className="mono-pill text-[10px]">{reqItem.callsign}</span>
+                              )}
+                              <span className="text-xs font-mono text-neutral-400">
+                                Discord: {reqItem.discord_username || reqItem.discord_id || '—'}
+                              </span>
+                            </div>
+                            {reqItem.comment && (
+                              <p className="text-xs text-neutral-400">{reqItem.comment}</p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <div className="w-48">
+                            <CustomSelect
+                              value={selectedRankId}
+                              onChange={(val) =>
+                                setReqRankMap((prev) => ({ ...prev, [reqItem.id]: val }))
+                              }
+                              placeholder="Начальное звание"
+                              options={[
+                                { value: '', label: 'Без звания' },
+                                ...ranks.map((r) => ({
+                                  value: r.id,
+                                  label: r.name,
+                                  sublabel: `ранг ${r.rank_order}`,
+                                })),
+                              ]}
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleReviewAccessRequest(reqItem, 'approve')}
+                            className="btn-primary px-3.5 py-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            Одобрить
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              setDialog({
+                                title: `Отклонить заявку «${reqItem.minecraft_nick}»?`,
+                                description: 'Укажите причину отклонения.',
+                                confirmLabel: 'Отклонить',
+                                inputMode: { placeholder: 'Причина отклонения', minLength: 1 },
+                                onConfirm: (reason) => {
+                                  setDialog(null);
+                                  void handleReviewAccessRequest(reqItem, 'reject', reason ?? '');
+                                },
+                              })
+                            }
+                            className="btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            Отклонить
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+
           <form onSubmit={handleCreateAccount} className="panel p-6 space-y-4">
             <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
               Выдача нового аккаунта
@@ -587,6 +846,7 @@ export function AdminPanel({
                     <th className="py-3.5 px-5">Логин</th>
                     <th className="py-3.5 px-5">Ник Minecraft</th>
                     <th className="py-3.5 px-5">Звание</th>
+                    <th className="py-3.5 px-5">Discord ID</th>
                     <th className="py-3.5 px-5 text-right">Действия</th>
                   </tr>
                 </thead>
@@ -598,7 +858,21 @@ export function AdminPanel({
                       <td className="py-3.5 px-5 font-mono text-neutral-400">
                         {p.rank?.name || '—'}
                       </td>
-                      <td className="py-3.5 px-5 text-right space-x-2">
+                      <td className="py-3.5 px-5 font-mono text-neutral-400">
+                        {p.discord_id ? (
+                          <span className="text-neutral-200">{p.discord_id}</span>
+                        ) : (
+                          <span className="text-neutral-600">—</span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-5 text-right space-x-2 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleSetDiscordId(p)}
+                          className="btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono cursor-pointer"
+                        >
+                          <Link2 className="w-3 h-3" /> Discord
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleResetPassword(p)}
@@ -924,6 +1198,95 @@ export function AdminPanel({
           ))}
         </div>
       )}
+      {/* TAB 5: DISCORD WEBHOOK & MENTIONS */}
+      {tab === 'discord' && canAccounts && (
+        <form onSubmit={handleSaveDiscordSettings} className="panel p-6 space-y-5 max-w-2xl">
+          <div className="space-y-1">
+            <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-white">
+              Уведомления и упоминания в Discord
+            </h2>
+            <p className="text-xs text-neutral-400 leading-relaxed">
+              Сайт автоматически отправляет уведомления и пингует бойцов или командование при
+              заявках на доступ, технику, гранты, повышениях, наградах и выговорах.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1.5">
+                Discord Webhook URL
+              </label>
+              <input
+                type="url"
+                value={discordWebhookUrl}
+                onChange={(e) => setDiscordWebhookUrl(e.target.value)}
+                placeholder="https://discord.com/api/webhooks/..."
+                className="tactical-input w-full font-mono text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1.5">
+                ID роли командования для пинга
+              </label>
+              <input
+                type="text"
+                value={discordRoleId}
+                onChange={(e) => setDiscordRoleId(e.target.value)}
+                placeholder="123456789012345678"
+                className="tactical-input w-full font-mono text-xs"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setDiscordEnabled((v) => !v)}
+              className={`w-full text-left flex items-center justify-between gap-3 p-3 rounded-xl border transition-colors cursor-pointer ${
+                discordEnabled
+                  ? 'bg-white/[0.06] border-white/25'
+                  : 'bg-white/[0.02] border-white/[0.08]'
+              }`}
+            >
+              <div>
+                <div className="text-xs font-medium text-white">Уведомления включены</div>
+                <div className="text-[11px] text-neutral-500">
+                  Отправка событий в указанный канал Discord
+                </div>
+              </div>
+              <span
+                className={`w-5 h-5 rounded-md border flex items-center justify-center ${
+                  discordEnabled
+                    ? 'bg-white border-white text-black'
+                    : 'bg-white/[0.04] border-white/25 text-transparent'
+                }`}
+              >
+                <Check className="w-3.5 h-3.5 stroke-[3]" />
+              </span>
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-white/[0.08]">
+            <button
+              type="submit"
+              disabled={savingDiscord}
+              className="btn-primary px-5 py-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+            >
+              <Save className="w-3.5 h-3.5" />
+              {savingDiscord ? 'Сохранение...' : 'Сохранить'}
+            </button>
+            <button
+              type="button"
+              disabled={testingDiscord}
+              onClick={handleTestDiscordWebhook}
+              className="btn-secondary px-4 py-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+            >
+              <Send className="w-3.5 h-3.5" />
+              {testingDiscord ? 'Отправка...' : 'Отправить тест'}
+            </button>
+          </div>
+        </form>
+      )}
+
       <ConfirmDialog
         open={Boolean(dialog)}
         title={dialog?.title ?? ''}

@@ -410,6 +410,15 @@ export function TransportRegistry({
         setEditorMode(null);
         setViewTab('applications');
         flashNotice('Заявка на регистрацию техники отправлена на рассмотрение.');
+        void fetch('/api/discord/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            event: 'vehicle_app_created',
+            title: `${hullNumber.trim().toUpperCase()} — ${name.trim()}`,
+            subtitle: `${VEHICLE_TYPE_META[type].label}${roleBz.trim() ? ` · ${roleBz.trim()}` : ''}`,
+          }),
+        });
         router.refresh();
         return;
       }
@@ -548,6 +557,17 @@ export function TransportRegistry({
         )
       );
       flashNotice(`Заявка «${app.hull_number} ${app.name}» одобрена и добавлена в реестр.`);
+      void fetch('/api/discord/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: 'vehicle_app_reviewed',
+          status: 'approved',
+          targetProfileId: app.submitted_by,
+          title: `${app.hull_number} ${app.name}`,
+          reason: 'Одобрено и внесено в реестр',
+        }),
+      });
       router.refresh();
     }
   }
@@ -584,6 +604,18 @@ export function TransportRegistry({
         )
       );
       flashNotice(`Заявка «${app.hull_number}» отклонена.`);
+      void fetch('/api/discord/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: 'vehicle_app_reviewed',
+          status: 'rejected',
+          targetProfileId: app.submitted_by,
+          title: `${app.hull_number} ${app.name}`,
+          reason: (reason || '').trim() || 'Отклонено командованием',
+        }),
+      });
+      router.refresh();
     }
   }
 

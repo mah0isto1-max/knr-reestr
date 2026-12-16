@@ -24,8 +24,12 @@ export default async function DashboardLayout({
     .eq('id', user.id)
     .maybeSingle();
 
+  if (!profile) {
+    redirect('/pending');
+  }
+
   return (
-    <AuthProvider initialProfile={(profile as Profile) ?? null}>
+    <AuthProvider initialProfile={profile as Profile}>
       <div className="min-h-screen flex flex-col mono-ambient-bg text-[#fafafa]">
         <Sidebar />
         <main className="flex-1 flex flex-col min-w-0">{children}</main>

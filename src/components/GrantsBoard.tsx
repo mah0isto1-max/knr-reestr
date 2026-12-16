@@ -257,6 +257,15 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
       }
 
       setModalOpen(false);
+      void fetch('/api/discord/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: 'grant_created',
+          title: title.trim(),
+          subtitle: summary.trim(),
+        }),
+      });
       await refreshGrants();
       router.refresh();
     } finally {
@@ -284,6 +293,17 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
           })
           .eq('id', grant.id);
         setConfirmState(null);
+        void fetch('/api/discord/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            event: 'grant_reviewed',
+            status: 'approved',
+            targetProfileId: grant.submitted_by,
+            title: grant.title,
+            reason: (comment ?? '').trim(),
+          }),
+        });
         await refreshGrants();
         router.refresh();
       },
@@ -310,6 +330,17 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
           })
           .eq('id', grant.id);
         setConfirmState(null);
+        void fetch('/api/discord/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            event: 'grant_reviewed',
+            status: 'rejected',
+            targetProfileId: grant.submitted_by,
+            title: grant.title,
+            reason: (reason ?? '').trim(),
+          }),
+        });
         await refreshGrants();
         router.refresh();
       },
