@@ -201,9 +201,15 @@ export function TacticalMap({
 
   const canPlace =
     hasPermission(profile, 'map_place_own') || hasPermission(profile, 'map_moderate_all');
+  const canPing =
+    hasPermission(profile, 'map_ping') || hasPermission(profile, 'map_moderate_all');
   const canDraw =
     hasPermission(profile, 'map_draw') || hasPermission(profile, 'map_moderate_all');
+  const canManagePlans =
+    hasPermission(profile, 'map_manage_plans') || hasPermission(profile, 'map_moderate_all');
   const canModerateAll = hasPermission(profile, 'map_moderate_all');
+  const canPingRef = useRef(canPing);
+  canPingRef.current = canPing;
   const myRankOrder = getRankOrder(profile);
 
   // Split permanent markers vs active temporary timed pings
@@ -456,6 +462,7 @@ export function TacticalMap({
         setHoverPoint(null);
         return;
       }
+      if (!canPingRef.current) return;
       const coords = latLngToMc(e.latlng.lat, e.latlng.lng);
       const menuW = 288;
       const menuH = 290;
@@ -1212,7 +1219,7 @@ export function TacticalMap({
                   ...plans.map((p) => ({ value: p.id, label: p.name })),
                 ]}
               />
-              {canDraw && (
+              {canManagePlans && (
                 <button
                   type="button"
                   onClick={() => setCreatePlanOpen(true)}
@@ -1222,7 +1229,7 @@ export function TacticalMap({
                   <Plus className="w-4 h-4" />
                 </button>
               )}
-              {activePlanId && canModerateAll && (
+              {activePlanId && canManagePlans && (
                 <button
                   type="button"
                   onClick={() => setDeletePlanOpen(true)}

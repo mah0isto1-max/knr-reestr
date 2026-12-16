@@ -61,7 +61,10 @@ export async function POST(request: Request) {
 
   switch (body.event) {
     case 'test': {
-      if (!hasPermission(actorProfile, 'manage_accounts')) {
+      if (
+        !hasPermission(actorProfile, 'manage_discord') &&
+        !hasPermission(actorProfile, 'manage_accounts')
+      ) {
         return NextResponse.json({ error: 'Недостаточно прав' }, { status: 403 });
       }
       const res = await sendDiscordNotification({

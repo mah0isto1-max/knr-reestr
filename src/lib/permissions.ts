@@ -2,18 +2,24 @@ import type { PermissionKey, Profile, RankPermissions } from '@/types/database';
 
 export const DEFAULT_PERMISSIONS: RankPermissions = {
   map_place_own: true,
+  map_ping: true,
   map_draw: false,
+  map_manage_plans: false,
   map_moderate_all: false,
   map_see_classified: false,
   map_manage_layers: false,
   transport_manage: false,
   transport_approve: false,
   grants_approve: false,
+  grants_delete: false,
   personnel_promote: false,
   personnel_awards: false,
+  personnel_edit_notes: false,
   manage_formations: false,
   manage_ranks: false,
   manage_accounts: false,
+  manage_access_requests: false,
+  manage_discord: false,
 };
 
 export const PERMISSION_LABELS: Record<PermissionKey, { label: string; hint: string }> = {
@@ -21,13 +27,21 @@ export const PERMISSION_LABELS: Record<PermissionKey, { label: string; hint: str
     label: 'Свои метки на карте',
     hint: 'Постановка, правка и удаление собственных меток',
   },
+  map_ping: {
+    label: 'Быстрые временные точки',
+    hint: 'Постановка временных ПКМ-меток на карте с таймером',
+  },
   map_draw: {
     label: 'Рисование на карте',
-    hint: 'Стрелки, линии, границы, радиусы, карандаш и планы операций',
+    hint: 'Стрелки, линии, границы, радиусы и карандаш',
+  },
+  map_manage_plans: {
+    label: 'Планы операций',
+    hint: 'Создание и удаление тактических слоёв и планов на карте',
   },
   map_moderate_all: {
     label: 'Модерация всех меток',
-    hint: 'Редактирование и удаление любых меток на карте',
+    hint: 'Редактирование и удаление любых меток и рисунков на карте',
   },
   map_see_classified: {
     label: 'Секретные метки',
@@ -49,6 +63,10 @@ export const PERMISSION_LABELS: Record<PermissionKey, { label: string; hint: str
     label: 'Одобрение грантов',
     hint: 'Рассмотрение, одобрение и отклонение проектов в разделе «Гранты»',
   },
+  grants_delete: {
+    label: 'Удаление чужих грантов',
+    hint: 'Удаление любых проектов в разделе «Гранты»',
+  },
   personnel_promote: {
     label: 'Повышение / понижение',
     hint: 'Изменение званий бойцам с рангом строго ниже своего',
@@ -56,6 +74,10 @@ export const PERMISSION_LABELS: Record<PermissionKey, { label: string; hint: str
   personnel_awards: {
     label: 'Награды и взыскания',
     hint: 'Выдача орденов, медалей и выговоров младшему составу',
+  },
+  personnel_edit_notes: {
+    label: 'Редактирование досье',
+    hint: 'Правка позывных, статуса службы и заметок младшего состава',
   },
   manage_formations: {
     label: 'Управление формированиями',
@@ -68,6 +90,14 @@ export const PERMISSION_LABELS: Record<PermissionKey, { label: string; hint: str
   manage_accounts: {
     label: 'Управление аккаунтами',
     hint: 'Создание учётных записей, сброс паролей и удаление аккаунтов',
+  },
+  manage_access_requests: {
+    label: 'Заявки на доступ (Discord)',
+    hint: 'Одобрение и отклонение новых участников, вошедших через Discord',
+  },
+  manage_discord: {
+    label: 'Настройки Discord Webhook',
+    hint: 'Настройка канала уведомлений и роли командования для пингов',
   },
 };
 
@@ -99,6 +129,8 @@ export function canManageTarget(
 export function hasAnyAdminAccess(profile: Profile | null | undefined): boolean {
   return (
     hasPermission(profile, 'manage_accounts') ||
+    hasPermission(profile, 'manage_access_requests') ||
+    hasPermission(profile, 'manage_discord') ||
     hasPermission(profile, 'manage_ranks') ||
     hasPermission(profile, 'manage_formations') ||
     hasPermission(profile, 'map_manage_layers')

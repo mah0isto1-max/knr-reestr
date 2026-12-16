@@ -103,7 +103,11 @@ export async function PATCH(request: Request) {
     .eq('id', user.id)
     .maybeSingle();
 
-  if (!actor || !hasPermission(actor as Profile, 'manage_accounts')) {
+  if (
+    !actor ||
+    (!hasPermission(actor as Profile, 'manage_access_requests') &&
+      !hasPermission(actor as Profile, 'manage_accounts'))
+  ) {
     return NextResponse.json({ error: 'Недостаточно прав' }, { status: 403 });
   }
 

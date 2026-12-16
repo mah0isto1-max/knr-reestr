@@ -83,6 +83,7 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
   const router = useRouter();
   const { profile: actor } = useAuth();
   const canApprove = hasPermission(actor, 'grants_approve');
+  const canDeleteAny = hasPermission(actor, 'grants_delete');
 
   const [grants, setGrants] = useState<GrantProject[]>(initialGrants);
   const [statusFilter, setStatusFilter] = useState<'all' | ApplicationStatus>('all');
@@ -453,7 +454,7 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
             const meta = STATUS_META[grant.status] ?? STATUS_META.pending;
             const authorName =
               grant.submitter?.callsign || grant.submitter?.minecraft_nick || 'Неизвестно';
-            const canDelete = canApprove || (actor?.id && grant.submitted_by === actor.id);
+            const canDelete = canDeleteAny || (actor?.id && grant.submitted_by === actor.id);
 
             return (
               <div
@@ -778,7 +779,7 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
             const reviewerName =
               viewingGrant.reviewer?.callsign || viewingGrant.reviewer?.minecraft_nick || null;
             const canDelete =
-              canApprove || (actor?.id && viewingGrant.submitted_by === actor.id);
+              canDeleteAny || (actor?.id && viewingGrant.submitted_by === actor.id);
 
             return (
               <div className="panel-elevated w-full max-w-3xl my-6 p-6 space-y-6 shadow-[0_30px_80px_rgba(0,0,0,0.9)]">

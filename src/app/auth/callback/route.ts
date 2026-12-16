@@ -5,6 +5,9 @@ import { createAdminClient } from '@/lib/supabase/admin';
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
+  const nextParam = searchParams.get('next') || '';
+  const safeNext =
+    nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '';
   const oauthError = searchParams.get('error_description') || searchParams.get('error');
 
   if (oauthError) {
@@ -53,10 +56,22 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const discordIdentity = user.identities?.find((i) => i.provider === 'discord');
+  const idData = (discordIdentity?.identity_data ?? {}) as Record<string, unknown>;
   const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
-  const discordId = String(meta.provider_id || meta.sub || '').trim();
+  const discordId = String(
+    idData.provider_id || idData.sub || discordIdentity?.id || meta.provider_id || meta.sub || ''
+  ).trim();
   const discordUsername = String(
-    meta.full_name || meta.user_name || meta.name || meta.preferred_username || ''
+    idData.full_name ||
+      idData.user_name ||
+      idData.name ||
+      idData.preferred_username ||
+      meta.full_name ||
+      meta.user_name ||
+      meta.name ||
+      meta.preferred_username ||
+      ''
   ).trim();
 
   let redirectPath = '/pending';
@@ -82,7 +97,7 @@ export async function GET(request: NextRequest) {
           })
           .eq('id', user.id);
       }
-      redirectPath = '/';
+      redirectPath = safeNext || '/';
     }
   } catch {
     redirectPath = '/pending';

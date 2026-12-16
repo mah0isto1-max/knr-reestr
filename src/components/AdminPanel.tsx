@@ -64,6 +64,8 @@ export function AdminPanel({
   const { profile: actor, refreshProfile } = useAuth();
 
   const canAccounts = hasPermission(actor, 'manage_accounts');
+  const canRequests = hasPermission(actor, 'manage_access_requests') || canAccounts;
+  const canDiscord = hasPermission(actor, 'manage_discord') || canAccounts;
   const canRanks = hasPermission(actor, 'manage_ranks');
   const canFormations = hasPermission(actor, 'manage_formations');
   const canLayers = hasPermission(actor, 'map_manage_layers');
@@ -85,12 +87,12 @@ export function AdminPanel({
       id: 'requests',
       label: pendingRequestsCount > 0 ? `Заявки (${pendingRequestsCount})` : 'Заявки',
       icon: Inbox,
-      allowed: canAccounts,
+      allowed: canRequests,
     },
     { id: 'ranks', label: 'Звания и права', icon: Shield, allowed: canRanks },
     { id: 'formations', label: 'Формирования', icon: Users, allowed: canFormations },
     { id: 'layers', label: 'Карта сервера', icon: Map, allowed: canLayers },
-    { id: 'discord', label: 'Discord', icon: Bell, allowed: canAccounts },
+    { id: 'discord', label: 'Discord', icon: Bell, allowed: canDiscord },
   ];
 
   const firstAllowed = availableTabs.find((t) => t.allowed)?.id ?? 'accounts';
@@ -111,10 +113,10 @@ export function AdminPanel({
   }
 
   useEffect(() => {
-    if (canAccounts) {
+    if (canRequests) {
       void refreshAccessRequests();
     }
-  }, [canAccounts]);
+  }, [canRequests]);
 
   const [discordWebhookUrl, setDiscordWebhookUrl] = useState(
     initialDiscordSettings?.webhook_url ?? ''
@@ -607,7 +609,7 @@ export function AdminPanel({
     }
   }
 
-  if (!canAccounts && !canRanks && !canFormations && !canLayers) {
+  if (!canAccounts && !canRequests && !canDiscord && !canRanks && !canFormations && !canLayers) {
     return (
       <div className="max-w-xl mx-auto px-4 py-16">
         <div className="panel p-8 text-center space-y-2">
@@ -834,7 +836,9 @@ export function AdminPanel({
             title: 'Карта',
             keys: [
               'map_place_own',
+              'map_ping',
               'map_draw',
+              'map_manage_plans',
               'map_moderate_all',
               'map_see_classified',
               'map_manage_layers',
@@ -842,15 +846,25 @@ export function AdminPanel({
           },
           {
             title: 'Техника и гранты',
-            keys: ['transport_manage', 'transport_approve', 'grants_approve'],
+            keys: ['transport_manage', 'transport_approve', 'grants_approve', 'grants_delete'],
           },
           {
             title: 'Личный состав',
-            keys: ['personnel_promote', 'personnel_awards', 'manage_formations'],
+            keys: [
+              'personnel_promote',
+              'personnel_awards',
+              'personnel_edit_notes',
+              'manage_formations',
+            ],
           },
           {
             title: 'Управление ОГ',
-            keys: ['manage_ranks', 'manage_accounts'],
+            keys: [
+              'manage_ranks',
+              'manage_accounts',
+              'manage_access_requests',
+              'manage_discord',
+            ],
           },
         ];
 
@@ -1277,7 +1291,7 @@ export function AdminPanel({
         </div>
       )}
       {/* TAB 1.5: DISCORD ACCESS REQUESTS */}
-      {tab === 'requests' && canAccounts && (
+      {tab === 'requests' && canRequests && (
         <div className="space-y-6">
           <div className="panel p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1439,7 +1453,7 @@ export function AdminPanel({
       )}
 
       {/* TAB 5: DISCORD WEBHOOK & MENTIONS */}
-      {tab === 'discord' && canAccounts && (
+      {tab === 'discord' && canDiscord && (
         <form onSubmit={handleSaveDiscordSettings} className="panel p-6 space-y-5 max-w-2xl">
           <div className="space-y-1">
             <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-white">

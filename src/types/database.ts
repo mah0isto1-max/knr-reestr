@@ -1,17 +1,23 @@
 export interface RankPermissions {
   map_place_own: boolean;
+  map_ping: boolean;
   map_draw: boolean;
+  map_manage_plans: boolean;
   map_moderate_all: boolean;
   map_see_classified: boolean;
   map_manage_layers: boolean;
   transport_manage: boolean;
   transport_approve: boolean;
   grants_approve: boolean;
+  grants_delete: boolean;
   personnel_promote: boolean;
   personnel_awards: boolean;
+  personnel_edit_notes: boolean;
   manage_formations: boolean;
   manage_ranks: boolean;
   manage_accounts: boolean;
+  manage_access_requests: boolean;
+  manage_discord: boolean;
 }
 
 export type PermissionKey = keyof RankPermissions;

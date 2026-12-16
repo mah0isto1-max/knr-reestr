@@ -55,9 +55,12 @@ export function PersonnelDossier({
     hasPermission(actor, 'personnel_promote') && canManageTarget(actor, target);
   const canManageFormations =
     hasPermission(actor, 'manage_formations') && (canManageTarget(actor, target) || isSelf);
+  const canEditNotes =
+    hasPermission(actor, 'personnel_edit_notes') && canManageTarget(actor, target);
   const canIssueAwards =
     hasPermission(actor, 'personnel_awards') && canManageTarget(actor, target);
-  const canEditDossier = canPromote || canManageFormations || actor?.is_superadmin;
+  const canEditDossier =
+    canPromote || canManageFormations || canEditNotes || actor?.is_superadmin;
 
   const actorRankOrder = getRankOrder(actor);
   const assignableRanks = ranks.filter(
@@ -75,7 +78,34 @@ export function PersonnelDossier({
   const [discordUsername, setDiscordUsername] = useState(target.discord_username || '');
   const [discordId, setDiscordId] = useState(target.discord_id || '');
   const [copiedDiscord, setCopiedDiscord] = useState(false);
+  const [linkingDiscord, setLinkingDiscord] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
   const [rankReason, setRankReason] = useState('');
+
+  async function handleLinkDiscord() {
+    setLinkError(null);
+    setLinkingDiscord(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.linkIdentity({
+        provider: 'discord',
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?next=/personnel/${target.id}`,
+        },
+      });
+      if (error) {
+        setLinkError(
+          error.message.includes('Manual linking')
+            ? 'Включите «Allow manual linking» в Supabase → Authentication → Settings'
+            : error.message
+        );
+        setLinkingDiscord(false);
+      }
+    } catch (err) {
+      setLinkError(err instanceof Error ? err.message : 'Не удалось привязать Discord');
+      setLinkingDiscord(false);
+    }
+  }
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -327,7 +357,7 @@ export function PersonnelDossier({
                   {target.formation.name}
                 </span>
               )}
-              {(discordUsername || discordId) && (
+              {(discordUsername || discordId) ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -352,7 +382,23 @@ export function PersonnelDossier({
                     <Copy className="w-3 h-3 text-neutral-500" />
                   )}
                 </button>
-              )}
+              ) : isSelf ? (
+                <button
+                  type="button"
+                  disabled={linkingDiscord}
+                  onClick={handleLinkDiscord}
+                  className="mono-pill !bg-white !text-black !border-white font-medium hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="w-3.5 h-3.5 fill-current shrink-0"
+                    aria-hidden="true"
+                  >
+                    <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
+                  </svg>
+                  <span>{linkingDiscord ? 'Переход...' : 'Привязать Discord'}</span>
+                </button>
+              ) : null}
             </div>
 
             <div className="flex flex-wrap gap-4 mt-3 text-xs font-mono text-neutral-500">
@@ -386,6 +432,7 @@ export function PersonnelDossier({
                 </button>
               )}
               {elevateMsg && <span className="text-white">{elevateMsg}</span>}
+              {linkError && <span className="text-neutral-300">{linkError}</span>}
             </div>
           </div>
         </div>
