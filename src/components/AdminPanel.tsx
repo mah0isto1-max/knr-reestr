@@ -48,6 +48,7 @@ interface AdminPanelProps {
   initialLayers: MapLayer[];
   initialAccessRequests?: AccessRequest[];
   initialDiscordSettings?: DiscordSettings | null;
+  initialDefaultPermissions?: Partial<RankPermissions> | null;
 }
 
 type AdminTab = 'accounts' | 'requests' | 'ranks' | 'formations' | 'layers' | 'discord';
@@ -59,6 +60,7 @@ export function AdminPanel({
   initialLayers,
   initialAccessRequests = [],
   initialDiscordSettings = null,
+  initialDefaultPermissions = null,
 }: AdminPanelProps) {
   const router = useRouter();
   const { profile: actor, refreshProfile } = useAuth();
@@ -194,7 +196,12 @@ export function AdminPanel({
   const [newRankName, setNewRankName] = useState('');
   const [newRankOrder, setNewRankOrder] = useState('20');
   const [newRankDesc, setNewRankDesc] = useState('');
-  const [selectedRankId, setSelectedRankId] = useState<string>(initialRanks[0]?.id ?? '');
+  const [selectedRankId, setSelectedRankId] = useState<string>(initialRanks[0]?.id ?? '__unranked__');
+  const [unrankedPermissions, setUnrankedPermissions] = useState<RankPermissions>({
+    ...DEFAULT_PERMISSIONS,
+    ...(initialDefaultPermissions ?? {}),
+  });
+  const [savingUnranked, setSavingUnranked] = useState(false);
 
   const [newFormName, setNewFormName] = useState('');
   const [newFormMaxMembers, setNewFormMaxMembers] = useState('3');
@@ -895,8 +902,14 @@ export function AdminPanel({
           },
         ];
 
-        const activeRank = ranks.find((r) => r.id === selectedRankId) ?? ranks[0] ?? null;
-        const activeCount = activeRank
+        const isUnrankedSelected = selectedRankId === '__unranked__';
+        const activeRank = isUnrankedSelected
+          ? null
+          : ranks.find((r) => r.id === selectedRankId) ?? ranks[0] ?? null;
+        const unrankedCount = allPermKeys.filter((k) => Boolean(unrankedPermissions[k])).length;
+        const activeCount = isUnrankedSelected
+          ? unrankedCount
+          : activeRank
           ? allPermKeys.filter((k) => Boolean(activeRank.permissions?.[k])).length
           : 0;
 
@@ -906,9 +919,41 @@ export function AdminPanel({
           updateLocalRank(rank.id, { permissions: nextPerms });
         };
 
+        const setAllUnrankedPerms = (enabled: boolean) => {
+          const nextPerms: RankPermissions = { ...DEFAULT_PERMISSIONS };
+          for (const k of allPermKeys) nextPerms[k] = enabled;
+          setUnrankedPermissions(nextPerms);
+        };
+
+        const handleSaveUnranked = async () => {
+          setSavingUnranked(true);
+          try {
+            const supabase = createClient();
+            const { error } = await supabase
+              .from('default_rank_settings')
+              .upsert(
+                {
+                  id: 1,
+                  permissions: unrankedPermissions,
+                  updated_at: new Date().toISOString(),
+                },
+                { onConflict: 'id' }
+              );
+            if (error) {
+              showNotice(`Ошибка сохранения: ${error.message}`);
+              return;
+            }
+            await refreshProfile();
+            showNotice('Права доступа для игроков «Без звания» сохранены.');
+            router.refresh();
+          } finally {
+            setSavingUnranked(false);
+          }
+        };
+
         return (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left Column: Ranks List + Create Rank */}
+            {/* Left Column: Ranks List + Unranked + Create Rank */}
             <div className="lg:col-span-4 space-y-4">
               <div className="panel p-4 space-y-2">
                 <div className="flex items-center justify-between px-1 pb-2 border-b border-white/[0.08]">
@@ -922,7 +967,7 @@ export function AdminPanel({
 
                 <div className="space-y-1.5 max-h-[420px] overflow-y-auto pr-1">
                   {ranks.map((r) => {
-                    const isSelected = activeRank?.id === r.id;
+                    const isSelected = !isUnrankedSelected && activeRank?.id === r.id;
                     const count = allPermKeys.filter((k) => Boolean(r.permissions?.[k])).length;
                     return (
                       <button
@@ -957,6 +1002,37 @@ export function AdminPanel({
                       </button>
                     );
                   })}
+
+                  {/* Special Default Unranked Permissions Item */}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRankId('__unranked__')}
+                    className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 mt-2 ${
+                      isUnrankedSelected
+                        ? 'bg-white text-black border-white'
+                        : 'bg-white/[0.03] text-neutral-200 border-dashed border-white/20 hover:border-white/40'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium truncate">Без звания</div>
+                      <div
+                        className={`text-[10px] font-mono mt-0.5 ${
+                          isUnrankedSelected ? 'text-black/65' : 'text-neutral-500'
+                        }`}
+                      >
+                        Права по умолчанию
+                      </div>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono shrink-0 ${
+                        isUnrankedSelected
+                          ? 'bg-black/10 text-black font-semibold'
+                          : 'bg-white/[0.05] text-neutral-400'
+                      }`}
+                    >
+                      {unrankedCount}/{allPermKeys.length}
+                    </span>
+                  </button>
                 </div>
               </div>
 
@@ -998,9 +1074,107 @@ export function AdminPanel({
               </form>
             </div>
 
-            {/* Right Column: Selected Rank Permissions Matrix */}
+            {/* Right Column: Selected Rank or Unranked Permissions Matrix */}
             <div className="lg:col-span-8">
-              {!activeRank ? (
+              {isUnrankedSelected ? (
+                <div className="panel p-6 space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/[0.08]">
+                    <div>
+                      <h3 className="text-base font-medium text-white">Игроки «Без звания»</h3>
+                      <p className="text-xs text-neutral-500 mt-0.5">
+                        Эти права применяются автоматически ко всем бойцам, которым ещё не назначено
+                        основное звание.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={savingUnranked}
+                      onClick={() => void handleSaveUnranked()}
+                      className="btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer shrink-0"
+                    >
+                      <Save className="w-3.5 h-3.5" />{' '}
+                      {savingUnranked ? 'Сохранение...' : 'Сохранить'}
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-mono text-neutral-400">
+                      Активных прав: <span className="text-white">{activeCount}</span> /{' '}
+                      {allPermKeys.length}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setAllUnrankedPerms(true)}
+                        className="btn-secondary px-3 py-1 text-[11px] font-mono cursor-pointer"
+                      >
+                        Включить все
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAllUnrankedPerms(false)}
+                        className="btn-secondary px-3 py-1 text-[11px] font-mono cursor-pointer"
+                      >
+                        Сбросить все
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-5">
+                    {permGroups.map((group) => (
+                      <div key={group.title} className="space-y-2.5">
+                        <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-neutral-500">
+                          {group.title}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {group.keys.map((key) => {
+                            const checked = Boolean(unrankedPermissions[key]);
+                            return (
+                              <button
+                                key={key}
+                                type="button"
+                                onClick={() =>
+                                  setUnrankedPermissions((prev) => ({
+                                    ...prev,
+                                    [key]: !prev[key],
+                                  }))
+                                }
+                                className={`text-left flex items-center justify-between gap-3 p-3.5 rounded-xl border transition-all cursor-pointer ${
+                                  checked
+                                    ? 'bg-white/[0.06] border-white/25'
+                                    : 'bg-white/[0.015] border-white/[0.06] hover:border-white/15'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-xs font-medium text-white">
+                                    {PERMISSION_LABELS[key].label}
+                                  </div>
+                                  <div className="text-[11px] text-neutral-500 mt-0.5 leading-snug">
+                                    {PERMISSION_LABELS[key].hint}
+                                  </div>
+                                </div>
+                                <span
+                                  className={`w-9 h-5 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
+                                    checked
+                                      ? 'bg-white justify-end'
+                                      : 'bg-white/[0.1] justify-start'
+                                  }`}
+                                >
+                                  <span
+                                    className={`w-4 h-4 rounded-full transition-colors ${
+                                      checked ? 'bg-black' : 'bg-neutral-500'
+                                    }`}
+                                  />
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : !activeRank ? (
                 <div className="panel p-10 text-center text-xs font-mono text-neutral-500">
                   Выберите или создайте звание слева.
                 </div>

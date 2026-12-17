@@ -70,6 +70,7 @@ export function PersonnelDossier({
   const [callsign, setCallsign] = useState(target.callsign || '');
   const [minecraftNick, setMinecraftNick] = useState(target.minecraft_nick);
   const [rankId, setRankId] = useState(target.rank_id || '');
+  const [secondaryRank, setSecondaryRank] = useState(target.secondary_rank || '');
   const [formationId, setFormationId] = useState(target.formation_id || '');
   const [commanderId, setCommanderId] = useState(target.commander_id || '');
   const [deputyId, setDeputyId] = useState(target.deputy_id || '');
@@ -155,6 +156,7 @@ export function PersonnelDossier({
       const updatePayload: Record<string, unknown> = {
         callsign: callsign.trim(),
         minecraft_nick: minecraftNick.trim(),
+        secondary_rank: secondaryRank.trim(),
         formation_id: formationId || null,
         commander_id: commanderId || null,
         deputy_id: deputyId || null,
@@ -361,6 +363,11 @@ export function PersonnelDossier({
               <span className="mono-pill text-white">
                 {target.rank?.name || 'Без звания'} (ранг {target.rank?.rank_order ?? 0})
               </span>
+              {secondaryRank && (
+                <span className="mono-pill border-white/25 bg-white/[0.06] text-neutral-100">
+                  {secondaryRank}
+                </span>
+              )}
               <span className="mono-pill">{st.label}</span>
               {target.formation && (
                 <span className="mono-pill">
@@ -504,7 +511,7 @@ export function PersonnelDossier({
                 {(canPromote || actor?.is_superadmin) && (
                   <div className="min-w-0">
                     <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                      Звание
+                      Основное звание
                     </label>
                     <CustomSelect
                       value={rankId}
@@ -520,6 +527,19 @@ export function PersonnelDossier({
                     />
                   </div>
                 )}
+
+                <div>
+                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                    Второе звание (визуальное)
+                  </label>
+                  <input
+                    type="text"
+                    value={secondaryRank}
+                    onChange={(e) => setSecondaryRank(e.target.value)}
+                    placeholder="Инженер, Пилот, Танкист..."
+                    className="tactical-input w-full"
+                  />
+                </div>
 
                 <div className="min-w-0">
                   <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">

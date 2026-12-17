@@ -56,12 +56,14 @@ export interface Profile {
   status: PersonnelStatus;
   is_superadmin: boolean;
   notes: string;
+  secondary_rank?: string;
   discord_id?: string;
   discord_username?: string;
   joined_at: string;
   updated_at: string;
   rank?: Rank | null;
   formation?: Formation | null;
+  default_permissions?: Partial<RankPermissions> | null;
 }
 
 export interface RankHistoryEntry {

@@ -18,18 +18,30 @@ export default async function DashboardLayout({
     redirect('/login');
   }
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('*, rank:ranks(*), formation:formations!profiles_formation_id_fkey(*)')
-    .eq('id', user.id)
-    .maybeSingle();
+  const [{ data: profile }, { data: defaultSettings }] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('*, rank:ranks(*), formation:formations!profiles_formation_id_fkey(*)')
+      .eq('id', user.id)
+      .maybeSingle(),
+    supabase
+      .from('default_rank_settings')
+      .select('permissions')
+      .eq('id', 1)
+      .maybeSingle(),
+  ]);
 
   if (!profile) {
     redirect('/pending');
   }
 
+  const enrichedProfile: Profile = {
+    ...(profile as Profile),
+    default_permissions: (defaultSettings?.permissions as Profile['default_permissions']) ?? null,
+  };
+
   return (
-    <AuthProvider initialProfile={profile as Profile}>
+    <AuthProvider initialProfile={enrichedProfile}>
       <div className="min-h-screen flex flex-col mono-ambient-bg text-[#fafafa]">
         <Sidebar />
         <main className="flex-1 flex flex-col min-w-0">{children}</main>

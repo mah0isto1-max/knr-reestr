@@ -1,6 +1,14 @@
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+
+function safeSecretEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 export async function POST(request: Request) {
   const expectedSecret = (process.env.BOOTSTRAP_SECRET || '').trim();
@@ -23,7 +31,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { secret?: string };
   const provided = (body.secret || '').trim();
 
-  if (!provided || provided !== expectedSecret) {
+  if (!provided || !safeSecretEqual(provided, expectedSecret)) {
     return NextResponse.json({ error: 'Неверный BOOTSTRAP_SECRET' }, { status: 403 });
   }
 

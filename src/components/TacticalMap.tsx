@@ -645,7 +645,9 @@ export function TacticalMap({
       for (const m of visibleMarkers) {
         const isSelected = selectedMarker?.id === m.id;
         const isClassified = m.min_rank_order > 0;
-        const accent = (m.color && m.color.trim()) || MARKER_TOKEN_ACCENT[m.category] || '#ffffff';
+        const rawColor = (m.color || '').trim();
+        const safeColor = /^#[0-9a-fA-F]{3,8}$/.test(rawColor) ? rawColor : '';
+        const accent = safeColor || MARKER_TOKEN_ACCENT[m.category] || '#ffffff';
         const iconColor = isSelected ? '#ffffff' : accent;
         const iconInner = getMarkerSvgInner(m.category, iconColor);
         const canDragMarker =

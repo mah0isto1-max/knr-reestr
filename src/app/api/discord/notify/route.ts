@@ -92,6 +92,12 @@ export async function POST(request: Request) {
     }
 
     case 'vehicle_app_reviewed': {
+      if (
+        !hasPermission(actorProfile, 'transport_approve') &&
+        !hasPermission(actorProfile, 'transport_manage')
+      ) {
+        return NextResponse.json({ error: 'Недостаточно прав' }, { status: 403 });
+      }
       const approved = body.status === 'approved';
       const res = await sendDiscordNotification({
         mentionUserIds: targetProfile?.discord_id ? [targetProfile.discord_id] : [],
@@ -121,6 +127,9 @@ export async function POST(request: Request) {
     }
 
     case 'grant_reviewed': {
+      if (!hasPermission(actorProfile, 'grants_approve')) {
+        return NextResponse.json({ error: 'Недостаточно прав' }, { status: 403 });
+      }
       const approved = body.status === 'approved';
       const res = await sendDiscordNotification({
         mentionUserIds: targetProfile?.discord_id ? [targetProfile.discord_id] : [],
@@ -136,6 +145,9 @@ export async function POST(request: Request) {
     }
 
     case 'rank_changed': {
+      if (!hasPermission(actorProfile, 'personnel_promote')) {
+        return NextResponse.json({ error: 'Недостаточно прав' }, { status: 403 });
+      }
       const res = await sendDiscordNotification({
         mentionUserIds: targetProfile?.discord_id ? [targetProfile.discord_id] : [],
         title: 'Изменение звания',
@@ -155,6 +167,9 @@ export async function POST(request: Request) {
     }
 
     case 'award_issued': {
+      if (!hasPermission(actorProfile, 'personnel_awards')) {
+        return NextResponse.json({ error: 'Недостаточно прав' }, { status: 403 });
+      }
       const isAward = body.kind !== 'reprimand';
       const res = await sendDiscordNotification({
         mentionUserIds: targetProfile?.discord_id ? [targetProfile.discord_id] : [],

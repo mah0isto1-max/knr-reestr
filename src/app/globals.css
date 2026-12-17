@@ -41,6 +41,25 @@ body {
   overflow-x: clip;
 }
 
+/* Prevent ugly LMB text selection and mouse-click focus outlines on buttons/controls */
+button,
+a,
+[role='button'],
+.btn-primary,
+.btn-secondary,
+.mono-pill {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus:not(:focus-visible),
+a:focus:not(:focus-visible),
+[role='button']:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
 /* Soft silver spotlight + subtle monochrome animated backdrop */
 .mono-ambient-bg {
   background-color: transparent;

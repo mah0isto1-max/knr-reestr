@@ -75,7 +75,7 @@ export function PersonnelList({
         if (statusFilter !== 'all' && p.status !== statusFilter) return false;
         if (q) {
           const hay =
-            `${p.minecraft_nick} ${p.callsign} ${p.username} ${p.rank?.name ?? ''} ${p.formation?.name ?? ''}`.toLowerCase();
+            `${p.minecraft_nick} ${p.callsign} ${p.username} ${p.rank?.name ?? ''} ${p.secondary_rank ?? ''} ${p.formation?.name ?? ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -286,9 +286,16 @@ export function PersonnelList({
                       </td>
 
                       <td className="py-3.5 px-5">
-                        <span className="mono-pill text-white">
-                          {p.rank?.name || 'Без звания'}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="mono-pill text-white">
+                            {p.rank?.name || 'Без звания'}
+                          </span>
+                          {p.secondary_rank && (
+                            <span className="mono-pill text-neutral-300 border-white/15">
+                              {p.secondary_rank}
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       <td className="py-3.5 px-5">

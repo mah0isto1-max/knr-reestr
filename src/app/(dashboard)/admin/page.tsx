@@ -21,6 +21,7 @@ export default async function AdminPage() {
     { data: layers },
     { data: accessRequests },
     { data: discordSettings },
+    { data: defaultRankSettings },
   ] = await Promise.all([
     supabase
       .from('profiles')
@@ -31,6 +32,7 @@ export default async function AdminPage() {
     supabase.from('map_layers').select('*').eq('dimension', 'overworld'),
     supabase.from('access_requests').select('*').order('created_at', { ascending: false }),
     supabase.from('discord_settings').select('*').eq('id', 1).maybeSingle(),
+    supabase.from('default_rank_settings').select('permissions').eq('id', 1).maybeSingle(),
   ]);
 
   return (
@@ -41,6 +43,10 @@ export default async function AdminPage() {
       initialLayers={(layers as MapLayer[]) ?? []}
       initialAccessRequests={(accessRequests as AccessRequest[]) ?? []}
       initialDiscordSettings={(discordSettings as DiscordSettings) ?? null}
+      initialDefaultPermissions={
+        (defaultRankSettings?.permissions as Partial<import('@/types/database').RankPermissions>) ??
+        null
+      }
     />
   );
 }

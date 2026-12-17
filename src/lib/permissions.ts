@@ -113,7 +113,10 @@ export function hasPermission(
 ): boolean {
   if (!profile) return false;
   if (profile.is_superadmin) return true;
-  return Boolean(profile.rank?.permissions?.[permission]);
+  if (profile.rank) {
+    return Boolean(profile.rank.permissions?.[permission]);
+  }
+  return Boolean(profile.default_permissions?.[permission]);
 }
 
 export function canManageTarget(

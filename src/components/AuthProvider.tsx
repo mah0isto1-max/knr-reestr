@@ -55,14 +55,25 @@ export function AuthProvider({
         return;
       }
 
-      const { data } = await supabase
-        .from('profiles')
-        .select('*, rank:ranks(*), formation:formations!profiles_formation_id_fkey(*)')
-        .eq('id', user.id)
-        .single();
+      const [{ data }, { data: defaultSettings }] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('*, rank:ranks(*), formation:formations!profiles_formation_id_fkey(*)')
+          .eq('id', user.id)
+          .single(),
+        supabase
+          .from('default_rank_settings')
+          .select('permissions')
+          .eq('id', 1)
+          .maybeSingle(),
+      ]);
 
       if (data) {
-        setProfile(data as Profile);
+        setProfile({
+          ...(data as Profile),
+          default_permissions:
+            (defaultSettings?.permissions as Profile['default_permissions']) ?? null,
+        });
       }
     } finally {
       setLoading(false);
