@@ -38,6 +38,7 @@ export interface Formation {
   max_members: number;
   description: string;
   parent_formation_id: string | null;
+  leader_id?: string | null;
   created_at: string;
 }
 

@@ -199,6 +199,7 @@ export function AdminPanel({
   const [newFormName, setNewFormName] = useState('');
   const [newFormMaxMembers, setNewFormMaxMembers] = useState('3');
   const [newFormDesc, setNewFormDesc] = useState('');
+  const [newFormLeaderId, setNewFormLeaderId] = useState('');
   const [uploadingLayerId, setUploadingLayerId] = useState<string | null>(null);
 
   function showNotice(text: string) {
@@ -531,6 +532,7 @@ export function AdminPanel({
         name: newFormName.trim(),
         max_members: maxMembers,
         description: newFormDesc.trim(),
+        leader_id: newFormLeaderId || null,
       })
       .select('*')
       .single();
@@ -539,7 +541,32 @@ export function AdminPanel({
       setNewFormName('');
       setNewFormMaxMembers('3');
       setNewFormDesc('');
+      setNewFormLeaderId('');
+      router.refresh();
     }
+  }
+
+  async function handleUpdateFormationLeader(f: Formation, leaderId: string) {
+    const nextLeader = leaderId || null;
+    const supabase = createClient();
+    const { error } = await supabase
+      .from('formations')
+      .update({ leader_id: nextLeader })
+      .eq('id', f.id);
+    if (error) {
+      showNotice(`Ошибка: ${error.message}`);
+      return;
+    }
+    setFormations((prev) =>
+      prev.map((item) => (item.id === f.id ? { ...item, leader_id: nextLeader } : item))
+    );
+    const leaderProfile = profiles.find((p) => p.id === nextLeader);
+    showNotice(
+      leaderProfile
+        ? `Главой «${f.name}» назначен ${leaderProfile.minecraft_nick}.`
+        : `Глава формирования «${f.name}» снят.`
+    );
+    router.refresh();
   }
 
   function handleDeleteFormation(f: Formation) {
@@ -1117,7 +1144,7 @@ export function AdminPanel({
             <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
               Новое воинское формирование
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <input
                 type="text"
                 required
@@ -1141,6 +1168,13 @@ export function AdminPanel({
                   бойцов
                 </span>
               </div>
+              <PlayerPicker
+                players={profiles}
+                value={newFormLeaderId}
+                onChange={setNewFormLeaderId}
+                placeholder="Глава формирования"
+                emptyLabel="Без главы"
+              />
               <input
                 type="text"
                 value={newFormDesc}
@@ -1163,24 +1197,39 @@ export function AdminPanel({
               return (
                 <div
                   key={f.id}
-                  className="panel p-5 flex items-start justify-between gap-3"
+                  className="panel p-5 space-y-3.5"
                 >
-                  <div>
-                    <span className="mono-pill text-[10px]">
-                      Состав: {memberCount} / {f.max_members} бойцов
-                    </span>
-                    <div className="text-base font-medium text-white mt-2">{f.name}</div>
-                    {f.description && (
-                      <p className="text-xs text-neutral-400 mt-1">{f.description}</p>
-                    )}
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <span className="mono-pill text-[10px]">
+                        Состав: {memberCount} / {f.max_members} бойцов
+                      </span>
+                      <div className="text-base font-medium text-white mt-2">{f.name}</div>
+                      {f.description && (
+                        <p className="text-xs text-neutral-400 mt-1">{f.description}</p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteFormation(f)}
+                      className="btn-secondary p-2 text-neutral-400 hover:text-white cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteFormation(f)}
-                    className="btn-secondary p-2 text-neutral-400 hover:text-white cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+
+                  <div className="pt-2.5 border-t border-white/[0.07]">
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500 mb-1.5">
+                      Глава формирования
+                    </label>
+                    <PlayerPicker
+                      players={profiles}
+                      value={f.leader_id ?? ''}
+                      onChange={(val) => void handleUpdateFormationLeader(f, val)}
+                      placeholder="Назначить главу"
+                      emptyLabel="Не назначен"
+                    />
+                  </div>
                 </div>
               );
             })}

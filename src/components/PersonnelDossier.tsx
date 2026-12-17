@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Award, AlertOctagon, Save, Plus, Check, Copy, Shield } from 'lucide-react';
+import { ArrowLeft, Award, AlertOctagon, Save, Plus, Check, Copy, Shield, Crown } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useAuth } from '@/components/AuthProvider';
 import { canManageTarget, getRankOrder, hasPermission } from '@/lib/permissions';
@@ -134,6 +134,7 @@ export function PersonnelDossier({
 
   const commander = allProfiles.find((p) => p.id === target.commander_id);
   const deputy = allProfiles.find((p) => p.id === target.deputy_id);
+  const ledFormations = formations.filter((f) => f.leader_id === target.id);
   const st = PERSONNEL_STATUS_META[target.status] ?? PERSONNEL_STATUS_META.active;
 
   async function handleSaveDossier(e: React.FormEvent) {
@@ -335,6 +336,15 @@ export function PersonnelDossier({
                   ВЫСШЕЕ ОГ
                 </span>
               )}
+              {ledFormations.map((lf) => (
+                <span
+                  key={lf.id}
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white text-black text-[10px] font-mono font-semibold"
+                >
+                  <Crown className="w-3 h-3" />
+                  Глава: {lf.name}
+                </span>
+              ))}
             </div>
 
             <div className="flex flex-wrap items-center gap-2 mt-2.5">

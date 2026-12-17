@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Crown } from 'lucide-react';
 import {
   MARKER_CATEGORY_META,
   VEHICLE_STATUS_META,
@@ -148,6 +148,7 @@ export function RotatingFormationsCard({
         >
           {visible.map((f) => {
             const members = profiles.filter((p) => p.formation_id === f.id);
+            const leader = f.leader_id ? profiles.find((p) => p.id === f.leader_id) : null;
             const ratio = Math.min(
               100,
               Math.round((members.length / Math.max(1, f.max_members)) * 100)
@@ -158,7 +159,15 @@ export function RotatingFormationsCard({
                 className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.07] space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-sm font-medium text-white truncate">{f.name}</div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-white truncate">{f.name}</div>
+                    {leader && (
+                      <div className="inline-flex items-center gap-1 text-[10px] font-mono text-neutral-400 mt-0.5">
+                        <Crown className="w-2.5 h-2.5 text-white" />
+                        Глава: {leader.minecraft_nick}
+                      </div>
+                    )}
+                  </div>
                   <span className="mono-pill text-[10px] shrink-0">
                     {members.length} / {f.max_members} бойцов
                   </span>

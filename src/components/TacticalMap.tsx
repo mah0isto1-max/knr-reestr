@@ -103,6 +103,18 @@ const PING_DURATIONS = [
   { label: '3м', seconds: 180 },
 ];
 
+const MARKER_TOKEN_ACCENT: Record<MarkerCategory, string> = {
+  hq: '#ffffff',
+  base: '#38bdf8',
+  bz: '#f59e0b',
+  enemy: '#ef4444',
+  aa: '#fb7185',
+  recon: '#a78bfa',
+  airfield: '#60a5fa',
+  resource: '#34d399',
+  other: '#a1a1aa',
+};
+
 function mcToLatLng(x: number, z: number): [number, number] {
   return [-z, x];
 }
@@ -197,6 +209,7 @@ export function TacticalMap({
   const lastFreehandPxRef = useRef<{ x: number; y: number } | null>(null);
   const finishDrawingRef = useRef<((pts: [number, number][]) => Promise<void>) | null>(null);
   const deleteDrawingRef = useRef<((d: MapDrawing) => Promise<void>) | null>(null);
+  const moveMarkerRef = useRef<((m: MapMarker, x: number, z: number) => Promise<void>) | null>(null);
   const cleanedIdsRef = useRef<Set<string>>(new Set());
 
   const canPlace =
@@ -591,7 +604,27 @@ export function TacticalMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layerSignature]);
 
-  // 5. Render permanent markers & active timed pings
+  moveMarkerRef.current = async (m: MapMarker, newX: number, newZ: number) => {
+    const updatedAt = new Date().toISOString();
+    setAllMarkers((prev) =>
+      prev.map((item) =>
+        item.id === m.id ? { ...item, coord_x: newX, coord_z: newZ, updated_at: updatedAt } : item
+      )
+    );
+    setSelectedMarker((prev) =>
+      prev && prev.id === m.id
+        ? { ...prev, coord_x: newX, coord_z: newZ, updated_at: updatedAt }
+        : prev
+    );
+
+    const supabase = createClient();
+    await supabase
+      .from('map_markers')
+      .update({ coord_x: newX, coord_z: newZ, updated_at: updatedAt })
+      .eq('id', m.id);
+  };
+
+  // 5. Render permanent Iron Nest tactical token counters & active timed pings
   useEffect(() => {
     const group = markersGroupRef.current;
     if (group) {
@@ -599,53 +632,117 @@ export function TacticalMap({
       for (const m of visibleMarkers) {
         const isSelected = selectedMarker?.id === m.id;
         const isClassified = m.min_rank_order > 0;
-        const svgIcon = getMarkerSvgMarkup(m.category, isSelected ? 15 : 13);
+        const catMeta = MARKER_CATEGORY_META[m.category] ?? MARKER_CATEGORY_META.other;
+        const accent = MARKER_TOKEN_ACCENT[m.category] ?? '#a1a1aa';
+        const svgIcon = getMarkerSvgMarkup(m.category, 13);
+        const canDragMarker =
+          drawTool === 'select' &&
+          (canModerateAll || (canPlace && m.created_by === profile?.id));
 
         const icon = L.divIcon({
           className: 'knr-custom-marker',
           html: `
             <div style="
+              position:relative;
               display:flex;
               flex-direction:column;
               align-items:center;
-              transform:translate(-50%,-50%);
-              cursor:pointer;
+              transform:translate(-50%, -100%);
+              cursor:${canDragMarker ? 'grab' : 'pointer'};
+              user-select:none;
+              transition:transform 120ms ease;
             ">
               <div style="
-                width:${isSelected ? '32px' : '28px'};
-                height:${isSelected ? '32px' : '28px'};
-                border-radius:9999px;
-                background:${isSelected ? '#ffffff' : '#111114'};
-                border:1.5px solid ${isSelected ? '#ffffff' : 'rgba(255,255,255,0.7)'};
-                box-shadow:0 0 ${isSelected ? '18px rgba(255,255,255,0.55)' : '10px rgba(0,0,0,0.85)'};
-                color:${isSelected ? '#070708' : '#ffffff'};
                 display:flex;
                 align-items:center;
-                justify-content:center;
-              ">${svgIcon}</div>
+                gap:7px;
+                padding:5px 9px 5px 6px;
+                border-radius:8px;
+                background:${isSelected ? '#18181d' : 'rgba(13,13,16,0.94)'};
+                border:1.5px solid ${isSelected ? '#ffffff' : 'rgba(255,255,255,0.2)'};
+                border-top:2.5px solid ${accent};
+                box-shadow:${
+                  isSelected
+                    ? '0 0 0 2px rgba(255,255,255,0.22), 0 10px 26px rgba(0,0,0,0.9)'
+                    : '0 6px 18px rgba(0,0,0,0.82), inset 0 1px 0 rgba(255,255,255,0.06)'
+                };
+                min-width:94px;
+                max-width:176px;
+              ">
+                <div style="
+                  width:24px;
+                  height:24px;
+                  border-radius:5px;
+                  background:rgba(255,255,255,0.06);
+                  border:1px solid ${accent}55;
+                  color:${accent};
+                  display:flex;
+                  align-items:center;
+                  justify-content:center;
+                  flex-shrink:0;
+                ">${svgIcon}</div>
+                <div style="min-width:0;display:flex;flex-direction:column;gap:1px;">
+                  <div style="
+                    font-size:11px;
+                    font-weight:600;
+                    color:#fafafa;
+                    line-height:1.15;
+                    white-space:nowrap;
+                    overflow:hidden;
+                    text-overflow:ellipsis;
+                    letter-spacing:-0.01em;
+                  ">${isClassified ? '🔒 ' : ''}${escapeHtml(m.title)}</div>
+                  <div style="
+                    font-size:8.5px;
+                    font-family:monospace;
+                    text-transform:uppercase;
+                    letter-spacing:0.08em;
+                    color:${accent};
+                    opacity:0.9;
+                    white-space:nowrap;
+                    line-height:1.1;
+                  ">${escapeHtml(catMeta.label)}</div>
+                </div>
+              </div>
               <div style="
-                margin-top:4px;
-                padding:2px 8px;
+                width:8px;
+                height:8px;
+                margin-top:-4px;
+                transform:rotate(45deg);
+                background:${isSelected ? '#18181d' : '#0d0d10'};
+                border-right:1.5px solid ${isSelected ? '#ffffff' : 'rgba(255,255,255,0.24)'};
+                border-bottom:1.5px solid ${isSelected ? '#ffffff' : 'rgba(255,255,255,0.24)'};
+              "></div>
+              <div style="
+                width:5px;
+                height:5px;
+                margin-top:2px;
                 border-radius:9999px;
-                background:rgba(10,10,12,0.92);
-                border:1px solid ${isSelected ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.14)'};
-                color:#fafafa;
-                font-size:10px;
-                font-family:monospace;
-                white-space:nowrap;
-                max-width:155px;
-                overflow:hidden;
-                text-overflow:ellipsis;
-              ">${isClassified ? '🔒 ' : ''}${escapeHtml(m.title)}</div>
+                background:${accent};
+                box-shadow:0 0 8px ${accent};
+              "></div>
             </div>
           `,
           iconSize: [0, 0],
         });
 
-        const leafletMarker = L.marker(mcToLatLng(m.coord_x, m.coord_z), { icon });
+        const leafletMarker = L.marker(mcToLatLng(m.coord_x, m.coord_z), {
+          icon,
+          draggable: canDragMarker,
+        });
         leafletMarker.on('click', () => {
           setSelectedMarker(m);
         });
+        if (canDragMarker) {
+          leafletMarker.on('dragstart', () => {
+            setSelectedMarker(m);
+          });
+          leafletMarker.on('dragend', () => {
+            const pos = leafletMarker.getLatLng();
+            const nextCoords = latLngToMc(pos.lat, pos.lng);
+            void moveMarkerRef.current?.(m, nextCoords.x, nextCoords.z);
+          });
+        }
         leafletMarker.addTo(group);
       }
     }
@@ -701,7 +798,7 @@ export function TacticalMap({
         );
       }
     }
-  }, [visibleMarkers, selectedMarker, activePings, nowTick]);
+  }, [visibleMarkers, selectedMarker, activePings, nowTick, drawTool, canModerateAll, canPlace, profile?.id]);
 
   // Disable map dragging while Pencil (freehand) is active so dragging draws smoothly
   useEffect(() => {
