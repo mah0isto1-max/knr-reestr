@@ -20,7 +20,7 @@ export default async function DashboardLayout({
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('*, rank:ranks(*), formation:formations(*)')
+    .select('*, rank:ranks(*), formation:formations!profiles_formation_id_fkey(*)')
     .eq('id', user.id)
     .maybeSingle();
 

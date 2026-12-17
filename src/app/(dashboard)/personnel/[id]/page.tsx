@@ -22,7 +22,7 @@ export default async function PersonnelDetailPage({
 
   const { data: target } = await supabase
     .from('profiles')
-    .select('*, rank:ranks(*), formation:formations(*)')
+    .select('*, rank:ranks(*), formation:formations!profiles_formation_id_fkey(*)')
     .eq('id', id)
     .maybeSingle();
 

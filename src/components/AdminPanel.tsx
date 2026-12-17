@@ -242,7 +242,7 @@ export function AdminPanel({
         const supabase = createClient();
         const { data: freshProfiles } = await supabase
           .from('profiles')
-          .select('*, rank:ranks(*), formation:formations(*)')
+          .select('*, rank:ranks(*), formation:formations!profiles_formation_id_fkey(*)')
           .order('joined_at', { ascending: false });
         if (freshProfiles) setProfiles(freshProfiles as Profile[]);
       }

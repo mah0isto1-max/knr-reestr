@@ -110,7 +110,7 @@ export async function POST(request: Request) {
         is_superadmin: false,
         notes: (notes || '').trim(),
       })
-      .select('*, rank:ranks(*), formation:formations(*)')
+      .select('*, rank:ranks(*), formation:formations!profiles_formation_id_fkey(*)')
       .single();
 
     if (profErr) {

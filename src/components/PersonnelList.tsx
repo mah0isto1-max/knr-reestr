@@ -38,7 +38,7 @@ export function PersonnelList({
       const [pRes, rRes, fRes] = await Promise.all([
         supabase
           .from('profiles')
-          .select('*, rank:ranks(*), formation:formations(*)')
+          .select('*, rank:ranks(*), formation:formations!profiles_formation_id_fkey(*)')
           .order('joined_at', { ascending: false }),
         supabase.from('ranks').select('*').order('rank_order', { ascending: false }),
         supabase.from('formations').select('*').order('name', { ascending: true }),

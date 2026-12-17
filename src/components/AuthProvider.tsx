@@ -57,7 +57,7 @@ export function AuthProvider({
 
       const { data } = await supabase
         .from('profiles')
-        .select('*, rank:ranks(*), formation:formations(*)')
+        .select('*, rank:ranks(*), formation:formations!profiles_formation_id_fkey(*)')
         .eq('id', user.id)
         .single();
 
