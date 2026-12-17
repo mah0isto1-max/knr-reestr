@@ -748,35 +748,59 @@ export function TacticalMap({
         const mins = Math.floor(secLeft / 60);
         const secs = String(secLeft % 60).padStart(2, '0');
 
+        const pingInner = getMarkerSvgInner('bz', '#ffffff');
         const pingIcon = L.divIcon({
           className: 'knr-temp-ping',
           html: `
-            <div style="position:relative;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-10px);pointer-events:none;">
-              <div style="position:relative;width:12px;height:12px;display:flex;align-items:center;justify-content:center;">
+            <div style="position:relative;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-21px);pointer-events:none;user-select:none;">
+              <div style="position:relative;width:38px;height:42px;display:flex;align-items:center;justify-content:center;">
                 <span class="knr-ping-ring"></span>
-                <div style="width:12px;height:12px;border-radius:9999px;background:#0a0a0c;border:1.5px solid #ffffff;box-shadow:0 0 12px rgba(255,255,255,0.65);display:flex;align-items:center;justify-content:center;">
-                  <div style="width:4px;height:4px;border-radius:9999px;background:#ffffff;"></div>
-                </div>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 100 114"
+                  width="38"
+                  height="42"
+                  style="display:block;overflow:visible;filter:drop-shadow(0 0 10px rgba(255,255,255,0.55)) drop-shadow(0 5px 12px rgba(0,0,0,0.85));"
+                >
+                  <polygon
+                    points="50,3 96,29 96,85 50,111 4,85 4,29"
+                    fill="#141418"
+                    stroke="#ffffff"
+                    stroke-width="6"
+                    stroke-linejoin="round"
+                  />
+                  <polygon
+                    points="50,11 89,33.5 89,80.5 50,103 11,80.5 11,33.5"
+                    fill="#ffffff"
+                    fill-opacity="0.18"
+                    stroke="#ffffff"
+                    stroke-opacity="0.5"
+                    stroke-width="2"
+                    stroke-linejoin="round"
+                  />
+                  <g transform="translate(24, 31) scale(2.16)">
+                    ${pingInner}
+                  </g>
+                </svg>
               </div>
               <div style="
-                margin-top:6px;
-                padding:4px 8px;
-                border-radius:10px;
-                background:rgba(10,10,12,0.92);
-                border:1px solid rgba(255,255,255,0.2);
-                box-shadow:0 8px 22px rgba(0,0,0,0.75);
-                backdrop-filter:blur(6px);
+                margin-top:3px;
+                padding:3px 8px;
+                border-radius:6px;
+                background:rgba(10,10,13,0.94);
+                border:1px solid rgba(255,255,255,0.4);
+                box-shadow:0 6px 18px rgba(0,0,0,0.8);
                 display:flex;
                 flex-direction:column;
                 align-items:center;
-                gap:2px;
+                gap:1px;
                 white-space:nowrap;
               ">
                 <div style="display:flex;align-items:center;gap:6px;">
-                  <span style="font-size:10px;font-weight:500;color:#fafafa;letter-spacing:0.01em;">${escapeHtml(p.title)}</span>
-                  <span style="font-size:9px;font-family:monospace;color:#fafafa;background:rgba(255,255,255,0.12);padding:1px 5px;border-radius:9999px;">${mins}:${secs}</span>
+                  <span style="font-size:10px;font-weight:600;font-family:monospace;color:#fafafa;">${escapeHtml(p.title)}</span>
+                  <span style="font-size:9px;font-family:monospace;color:#070708;background:#ffffff;font-weight:700;padding:0.5px 5px;border-radius:9999px;">${mins}:${secs}</span>
                 </div>
-                <div style="font-size:9px;font-family:monospace;color:rgba(255,255,255,0.52);">
+                <div style="font-size:9px;font-family:monospace;color:rgba(255,255,255,0.55);">
                   ${escapeHtml(meta.author)} · ${p.coord_x}, ${p.coord_z}
                 </div>
               </div>
