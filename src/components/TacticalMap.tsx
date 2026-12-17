@@ -26,7 +26,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/components/AuthProvider';
 import { getRankOrder, hasPermission } from '@/lib/permissions';
 import { MARKER_CATEGORY_META } from '@/lib/constants';
-import { MarkerCategoryIcon, getMarkerSvgMarkup } from '@/components/Icons';
+import { MarkerCategoryIcon, getMarkerSvgInner } from '@/components/Icons';
 import { CustomSelect } from '@/components/CustomSelect';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import type {
@@ -646,12 +646,13 @@ export function TacticalMap({
         const isSelected = selectedMarker?.id === m.id;
         const isClassified = m.min_rank_order > 0;
         const accent = (m.color && m.color.trim()) || MARKER_TOKEN_ACCENT[m.category] || '#ffffff';
-        const svgIcon = getMarkerSvgMarkup(m.category, isSelected ? 16 : 14);
+        const iconColor = isSelected ? '#ffffff' : accent;
+        const iconInner = getMarkerSvgInner(m.category, iconColor);
         const canDragMarker =
           drawTool === 'select' &&
           (canModerateAll || (canPlace && m.created_by === profile?.id));
-        const hexW = isSelected ? 46 : 40;
-        const hexH = isSelected ? 52 : 46;
+        const hexW = isSelected ? 48 : 42;
+        const hexH = isSelected ? 54 : 48;
 
         const icon = L.divIcon({
           className: 'knr-custom-marker',
@@ -665,51 +666,37 @@ export function TacticalMap({
               cursor:${canDragMarker ? 'grab' : 'pointer'};
               user-select:none;
             ">
-              <div style="
-                position:relative;
-                width:${hexW}px;
-                height:${hexH}px;
-                display:flex;
-                align-items:center;
-                justify-content:center;
-                filter:${
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 100 114"
+                width="${hexW}"
+                height="${hexH}"
+                style="display:block;overflow:visible;filter:${
                   isSelected
-                    ? `drop-shadow(0 0 12px ${accent}) drop-shadow(0 6px 14px rgba(0,0,0,0.9))`
+                    ? `drop-shadow(0 0 10px ${accent}) drop-shadow(0 6px 14px rgba(0,0,0,0.9))`
                     : 'drop-shadow(0 5px 12px rgba(0,0,0,0.85))'
-                };
-              ">
-                <svg
-                  viewBox="0 0 100 114"
-                  width="${hexW}"
-                  height="${hexH}"
-                  style="position:absolute;inset:0;overflow:visible;"
-                >
-                  <polygon
-                    points="50,3 96,29 96,85 50,111 4,85 4,29"
-                    fill="${isSelected ? '#1a1a22' : '#0d0d11'}"
-                    stroke="${isSelected ? '#ffffff' : accent}"
-                    stroke-width="${isSelected ? '6.5' : '5.5'}"
-                    stroke-linejoin="round"
-                  />
-                  <polygon
-                    points="50,11 89,33.5 89,80.5 50,103 11,80.5 11,33.5"
-                    fill="${accent}"
-                    fill-opacity="${isSelected ? '0.22' : '0.13'}"
-                    stroke="${accent}"
-                    stroke-opacity="0.45"
-                    stroke-width="2"
-                    stroke-linejoin="round"
-                  />
-                </svg>
-                <div style="
-                  position:relative;
-                  z-index:1;
-                  color:${isSelected ? '#ffffff' : accent};
-                  display:flex;
-                  align-items:center;
-                  justify-content:center;
-                ">${svgIcon}</div>
-              </div>
+                };"
+              >
+                <polygon
+                  points="50,3 96,29 96,85 50,111 4,85 4,29"
+                  fill="${isSelected ? '#1a1a22' : '#0d0d11'}"
+                  stroke="${isSelected ? '#ffffff' : accent}"
+                  stroke-width="${isSelected ? '6.5' : '5.5'}"
+                  stroke-linejoin="round"
+                />
+                <polygon
+                  points="50,11 89,33.5 89,80.5 50,103 11,80.5 11,33.5"
+                  fill="${accent}"
+                  fill-opacity="${isSelected ? '0.24' : '0.14'}"
+                  stroke="${accent}"
+                  stroke-opacity="0.45"
+                  stroke-width="2"
+                  stroke-linejoin="round"
+                />
+                <g transform="translate(24, 31) scale(2.16)">
+                  ${iconInner}
+                </g>
+              </svg>
               <div style="
                 margin-top:3px;
                 padding:2px 8px;

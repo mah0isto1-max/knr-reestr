@@ -56,31 +56,85 @@ export function KnrBoxLogo({ className = 'w-6 h-6' }: { className?: string }) {
 }
 
 /**
- * Raw SVG paths for custom vector tactical marker icons (reused in both React UI and Leaflet pins)
+ * Raw SVG paths for custom vector tactical marker icons (reused in both React UI and Leaflet hex tokens)
  */
-export function getMarkerSvgMarkup(category: MarkerCategory, size = 14): string {
-  const common = `width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"`;
-
+export function getMarkerSvgInner(category: MarkerCategory, color = 'currentColor'): string {
   switch (category) {
     case 'hq':
-      return `<svg ${common}><polygon points="12 2.5 14.9 8.4 21.4 9.3 16.7 13.9 17.8 20.4 12 17.3 6.2 20.4 7.3 13.9 2.6 9.3 9.1 8.4 12 2.5"/></svg>`;
+      // Штаб: чёткая командная звезда с внутренней заливкой
+      return `
+        <polygon points="12,2.2 14.9,8.3 21.6,9.2 16.7,13.9 17.9,20.6 12,17.4 6.1,20.6 7.3,13.9 2.4,9.2 9.1,8.3" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="12" cy="12.2" r="2.1" fill="${color}"/>
+      `;
     case 'base':
-      return `<svg ${common}><path d="M4 21V9l4-4h8l4 4v12"/><path d="M4 21h16"/><path d="M9 21v-6h6v6"/><path d="M12 5V2"/></svg>`;
+      // База: укреплённая крепость с зубцами и воротами
+      return `
+        <path d="M4 20V8h3v2.5h3V8h4v2.5h3V8h3v12H4z" fill="${color}" fill-opacity="0.2" stroke="${color}" stroke-width="1.9" stroke-linejoin="round"/>
+        <path d="M9.5 20v-5a2.5 2.5 0 0 1 5 0v5" fill="${color}" fill-opacity="0.35" stroke="${color}" stroke-width="1.8"/>
+        <path d="M12 8V3.5l4 1.5-4 1.5" fill="${color}" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/>
+      `;
     case 'bz':
-      return `<svg ${common}><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>`;
+      // Боевая задача: тактический прицел с перекрестием
+      return `
+        <circle cx="12" cy="12" r="7.5" fill="${color}" fill-opacity="0.14" stroke="${color}" stroke-width="2"/>
+        <circle cx="12" cy="12" r="2.6" fill="${color}"/>
+        <line x1="12" y1="2" x2="12" y2="6.5" stroke="${color}" stroke-width="2.1" stroke-linecap="round"/>
+        <line x1="12" y1="17.5" x2="12" y2="22" stroke="${color}" stroke-width="2.1" stroke-linecap="round"/>
+        <line x1="2" y1="12" x2="6.5" y2="12" stroke="${color}" stroke-width="2.1" stroke-linecap="round"/>
+        <line x1="17.5" y1="12" x2="22" y2="12" stroke="${color}" stroke-width="2.1" stroke-linecap="round"/>
+      `;
     case 'enemy':
-      return `<svg ${common}><path d="M12 3L21 19H3L12 3Z"/><line x1="12" y1="9" x2="12" y2="13.5"/><circle cx="12" cy="16.5" r="0.6" fill="currentColor"/></svg>`;
+      // Противник: боевой треугольник опасности с восклицательным знаком
+      return `
+        <path d="M12 3L21.2 19.5H2.8L12 3Z" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>
+        <line x1="12" y1="9" x2="12" y2="13.8" stroke="${color}" stroke-width="2.3" stroke-linecap="round"/>
+        <circle cx="12" cy="16.8" r="1.2" fill="${color}"/>
+      `;
     case 'aa':
-      return `<svg ${common}><path d="M5 19h14"/><path d="M8 19l4-8 4 8"/><path d="M12 11l6-6"/><path d="M9 6a7 7 0 0 1 9 9"/><path d="M11 8.5a4 4 0 0 1 4.5 4.5"/></svg>`;
+      // ПВО: радар и зенитная установка с дугами сканирования
+      return `
+        <path d="M4.5 19.5h15" stroke="${color}" stroke-width="2" stroke-linecap="round"/>
+        <path d="M7.5 19.5L12 11.5l4.5 8" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-width="1.9" stroke-linejoin="round"/>
+        <line x1="12" y1="11.5" x2="18.5" y2="5" stroke="${color}" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M9.5 5.2a7.5 7.5 0 0 1 9.3 9.3" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M11.5 8.2a4.3 4.3 0 0 1 4.5 4.5" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round"/>
+      `;
     case 'recon':
-      return `<svg ${common}><path d="M3 16c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M4 12h16"/><path d="M6 12V8m12 4V8M6 8h12"/></svg>`;
+      // Разведка: тактический глаз / оптика с сеткой
+      return `
+        <path d="M2.5 12s3.8-6.5 9.5-6.5S21.5 12 21.5 12s-3.8 6.5-9.5 6.5S2.5 12 2.5 12z" fill="${color}" fill-opacity="0.18" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="12" cy="12" r="3.4" fill="${color}" fill-opacity="0.3" stroke="${color}" stroke-width="1.9"/>
+        <circle cx="12" cy="12" r="1.3" fill="${color}"/>
+      `;
     case 'airfield':
-      return `<svg ${common}><path d="M12 3v18"/><path d="M12 8l8 5v2l-8-2.5L4 15v-2l8-5z"/><path d="M9 19l3-1.5 3 1.5"/></svg>`;
+      // Аэродром: выразительный силуэт истребителя сверху
+      return `
+        <path d="M12 2.5L13.8 8.5L21 12.8V15L13.8 13.2L13.4 18.2L16.2 20V21.5L12 20.3L7.8 21.5V20L10.6 18.2L10.2 13.2L3 15V12.8L10.2 8.5L12 2.5Z" fill="${color}" fill-opacity="0.28" stroke="${color}" stroke-width="1.7" stroke-linejoin="round"/>
+      `;
     case 'resource':
-      return `<svg ${common}><path d="M12 2.5C12 2.5 6 9.5 6 14a6 6 0 0 0 12 0c0-4.5-6-11.5-6-11.5z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg>`;
+      // Ресурсы: капля нефти / кристалл с бликом
+      return `
+        <path d="M12 2.5C12 2.5 5.5 9.8 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 9.8 12 2.5 12 2.5z" fill="${color}" fill-opacity="0.24" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M9.2 14.8a2.8 2.8 0 0 0 2.8 2.8" fill="none" stroke="${color}" stroke-width="1.9" stroke-linecap="round"/>
+      `;
     default:
-      return `<svg ${common}><polygon points="12 3 21 12 12 21 3 12 12 3"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>`;
+      // Прочее: тактический ромб-маяк
+      return `
+        <polygon points="12,3 21,12 12,21 3,12" fill="${color}" fill-opacity="0.2" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="12" cy="12" r="2.5" fill="${color}"/>
+      `;
   }
+}
+
+export function getMarkerSvgMarkup(
+  category: MarkerCategory,
+  size = 16,
+  color = 'currentColor'
+): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" style="display:block;flex-shrink:0;">${getMarkerSvgInner(
+    category,
+    color
+  )}</svg>`;
 }
 
 export function MarkerCategoryIcon({
