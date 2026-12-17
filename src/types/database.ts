@@ -123,6 +123,7 @@ export interface MapMarker {
   coord_y: number;
   coord_z: number;
   description: string;
+  color?: string;
   min_rank_order: number;
   created_by: string | null;
   created_at: string;

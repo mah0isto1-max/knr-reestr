@@ -115,6 +115,17 @@ const MARKER_TOKEN_ACCENT: Record<MarkerCategory, string> = {
   other: '#a1a1aa',
 };
 
+const HEX_TOKEN_COLORS: { hex: string; label: string }[] = [
+  { hex: '#ffffff', label: 'Белый' },
+  { hex: '#38bdf8', label: 'Голубой' },
+  { hex: '#3b82f6', label: 'Синий' },
+  { hex: '#ef4444', label: 'Красный' },
+  { hex: '#f59e0b', label: 'Янтарный' },
+  { hex: '#34d399', label: 'Зелёный' },
+  { hex: '#a78bfa', label: 'Фиолетовый' },
+  { hex: '#fb7185', label: 'Алый' },
+];
+
 function mcToLatLng(x: number, z: number): [number, number] {
   return [-z, x];
 }
@@ -187,6 +198,7 @@ export function TacticalMap({
   const [formY, setFormY] = useState('64');
   const [formZ, setFormZ] = useState('0');
   const [formDesc, setFormDesc] = useState('');
+  const [formColor, setFormColor] = useState('#38bdf8');
   const [formMinRank, setFormMinRank] = useState('0');
   const [savingMarker, setSavingMarker] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -514,6 +526,7 @@ export function TacticalMap({
       setFormY('64');
       setFormZ(String(coords.z));
       setFormDesc('');
+      setFormColor(MARKER_TOKEN_ACCENT.base);
       setFormMinRank('0');
       setFormError(null);
       setEditorOpen(true);
@@ -632,12 +645,13 @@ export function TacticalMap({
       for (const m of visibleMarkers) {
         const isSelected = selectedMarker?.id === m.id;
         const isClassified = m.min_rank_order > 0;
-        const catMeta = MARKER_CATEGORY_META[m.category] ?? MARKER_CATEGORY_META.other;
-        const accent = MARKER_TOKEN_ACCENT[m.category] ?? '#a1a1aa';
-        const svgIcon = getMarkerSvgMarkup(m.category, 13);
+        const accent = (m.color && m.color.trim()) || MARKER_TOKEN_ACCENT[m.category] || '#ffffff';
+        const svgIcon = getMarkerSvgMarkup(m.category, isSelected ? 16 : 14);
         const canDragMarker =
           drawTool === 'select' &&
           (canModerateAll || (canPlace && m.created_by === profile?.id));
+        const hexW = isSelected ? 46 : 40;
+        const hexH = isSelected ? 52 : 46;
 
         const icon = L.divIcon({
           className: 'knr-custom-marker',
@@ -647,80 +661,71 @@ export function TacticalMap({
               display:flex;
               flex-direction:column;
               align-items:center;
-              transform:translate(-50%, -100%);
+              transform:translate(-50%, -${Math.round(hexH / 2)}px);
               cursor:${canDragMarker ? 'grab' : 'pointer'};
               user-select:none;
-              transition:transform 120ms ease;
             ">
               <div style="
+                position:relative;
+                width:${hexW}px;
+                height:${hexH}px;
                 display:flex;
                 align-items:center;
-                gap:7px;
-                padding:5px 9px 5px 6px;
-                border-radius:8px;
-                background:${isSelected ? '#18181d' : 'rgba(13,13,16,0.94)'};
-                border:1.5px solid ${isSelected ? '#ffffff' : 'rgba(255,255,255,0.2)'};
-                border-top:2.5px solid ${accent};
-                box-shadow:${
+                justify-content:center;
+                filter:${
                   isSelected
-                    ? '0 0 0 2px rgba(255,255,255,0.22), 0 10px 26px rgba(0,0,0,0.9)'
-                    : '0 6px 18px rgba(0,0,0,0.82), inset 0 1px 0 rgba(255,255,255,0.06)'
+                    ? `drop-shadow(0 0 12px ${accent}) drop-shadow(0 6px 14px rgba(0,0,0,0.9))`
+                    : 'drop-shadow(0 5px 12px rgba(0,0,0,0.85))'
                 };
-                min-width:94px;
-                max-width:176px;
               ">
+                <svg
+                  viewBox="0 0 100 114"
+                  width="${hexW}"
+                  height="${hexH}"
+                  style="position:absolute;inset:0;overflow:visible;"
+                >
+                  <polygon
+                    points="50,3 96,29 96,85 50,111 4,85 4,29"
+                    fill="${isSelected ? '#1a1a22' : '#0d0d11'}"
+                    stroke="${isSelected ? '#ffffff' : accent}"
+                    stroke-width="${isSelected ? '6.5' : '5.5'}"
+                    stroke-linejoin="round"
+                  />
+                  <polygon
+                    points="50,11 89,33.5 89,80.5 50,103 11,80.5 11,33.5"
+                    fill="${accent}"
+                    fill-opacity="${isSelected ? '0.22' : '0.13'}"
+                    stroke="${accent}"
+                    stroke-opacity="0.45"
+                    stroke-width="2"
+                    stroke-linejoin="round"
+                  />
+                </svg>
                 <div style="
-                  width:24px;
-                  height:24px;
-                  border-radius:5px;
-                  background:rgba(255,255,255,0.06);
-                  border:1px solid ${accent}55;
-                  color:${accent};
+                  position:relative;
+                  z-index:1;
+                  color:${isSelected ? '#ffffff' : accent};
                   display:flex;
                   align-items:center;
                   justify-content:center;
-                  flex-shrink:0;
                 ">${svgIcon}</div>
-                <div style="min-width:0;display:flex;flex-direction:column;gap:1px;">
-                  <div style="
-                    font-size:11px;
-                    font-weight:600;
-                    color:#fafafa;
-                    line-height:1.15;
-                    white-space:nowrap;
-                    overflow:hidden;
-                    text-overflow:ellipsis;
-                    letter-spacing:-0.01em;
-                  ">${isClassified ? '🔒 ' : ''}${escapeHtml(m.title)}</div>
-                  <div style="
-                    font-size:8.5px;
-                    font-family:monospace;
-                    text-transform:uppercase;
-                    letter-spacing:0.08em;
-                    color:${accent};
-                    opacity:0.9;
-                    white-space:nowrap;
-                    line-height:1.1;
-                  ">${escapeHtml(catMeta.label)}</div>
-                </div>
               </div>
               <div style="
-                width:8px;
-                height:8px;
-                margin-top:-4px;
-                transform:rotate(45deg);
-                background:${isSelected ? '#18181d' : '#0d0d10'};
-                border-right:1.5px solid ${isSelected ? '#ffffff' : 'rgba(255,255,255,0.24)'};
-                border-bottom:1.5px solid ${isSelected ? '#ffffff' : 'rgba(255,255,255,0.24)'};
-              "></div>
-              <div style="
-                width:5px;
-                height:5px;
-                margin-top:2px;
-                border-radius:9999px;
-                background:${accent};
-                box-shadow:0 0 8px ${accent};
-              "></div>
+                margin-top:3px;
+                padding:2px 8px;
+                border-radius:6px;
+                background:rgba(10,10,13,0.94);
+                border:1px solid ${isSelected ? '#ffffff' : `${accent}66`};
+                color:#fafafa;
+                font-size:10px;
+                font-weight:600;
+                font-family:monospace;
+                white-space:nowrap;
+                max-width:155px;
+                overflow:hidden;
+                text-overflow:ellipsis;
+                box-shadow:0 4px 12px rgba(0,0,0,0.75);
+              ">${isClassified ? '🔒 ' : ''}${escapeHtml(m.title)}</div>
             </div>
           `,
           iconSize: [0, 0],
@@ -1158,6 +1163,7 @@ export function TacticalMap({
     setFormY('64');
     setFormZ('0');
     setFormDesc('');
+    setFormColor(MARKER_TOKEN_ACCENT.base);
     setFormMinRank('0');
     setFormError(null);
     setEditorOpen(true);
@@ -1171,6 +1177,7 @@ export function TacticalMap({
     setFormY(String(m.coord_y));
     setFormZ(String(m.coord_z));
     setFormDesc(m.description || '');
+    setFormColor((m.color && m.color.trim()) || MARKER_TOKEN_ACCENT[m.category] || '#ffffff');
     setFormMinRank(String(m.min_rank_order ?? 0));
     setFormError(null);
     setEditorOpen(true);
@@ -1191,6 +1198,7 @@ export function TacticalMap({
         coord_y: parseInt(formY, 10) || 64,
         coord_z: parseInt(formZ, 10) || 0,
         description: formDesc.trim(),
+        color: formColor,
         min_rank_order: parseInt(formMinRank, 10) || 0,
         updated_at: new Date().toISOString(),
       };
@@ -1876,6 +1884,40 @@ export function TacticalMap({
                   onChange={(e) => setFormZ(e.target.value)}
                   className="tactical-input w-full font-mono"
                 />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1.5">
+                Цвет фишки
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                {HEX_TOKEN_COLORS.map((c) => {
+                  const active = formColor === c.hex;
+                  return (
+                    <button
+                      key={c.hex}
+                      type="button"
+                      title={c.label}
+                      onClick={() => setFormColor(c.hex)}
+                      className={`p-1 rounded-lg border transition-all cursor-pointer ${
+                        active
+                          ? 'border-white bg-white/10 scale-110'
+                          : 'border-white/10 hover:border-white/30 bg-white/[0.02]'
+                      }`}
+                    >
+                      <svg viewBox="0 0 100 114" className="w-6 h-7 block">
+                        <polygon
+                          points="50,4 95,29 95,85 50,110 5,85 5,29"
+                          fill={`${c.hex}33`}
+                          stroke={c.hex}
+                          strokeWidth="8"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
