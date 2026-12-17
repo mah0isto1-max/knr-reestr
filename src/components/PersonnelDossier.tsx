@@ -19,6 +19,7 @@ import type {
   AwardReprimand,
   Formation,
   PersonnelStatus,
+  Profession,
   Profile,
   Rank,
   RankHistoryEntry,
@@ -30,6 +31,7 @@ interface PersonnelDossierProps {
   allProfiles: Profile[];
   ranks: Rank[];
   formations: Formation[];
+  professions?: Profession[];
   history: RankHistoryEntry[];
   awards: AwardReprimand[];
   vehicles: Vehicle[];
@@ -40,6 +42,7 @@ export function PersonnelDossier({
   allProfiles,
   ranks,
   formations,
+  professions = [],
   history: initialHistory,
   awards: initialAwards,
   vehicles,
@@ -528,16 +531,24 @@ export function PersonnelDossier({
                   </div>
                 )}
 
-                <div>
+                <div className="min-w-0">
                   <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
-                    Второе звание (визуальное)
+                    Профессия
                   </label>
-                  <input
-                    type="text"
+                  <CustomSelect
                     value={secondaryRank}
-                    onChange={(e) => setSecondaryRank(e.target.value)}
-                    placeholder="Инженер, Пилот, Танкист..."
-                    className="tactical-input w-full"
+                    onChange={setSecondaryRank}
+                    options={[
+                      { value: '', label: 'Без профессии' },
+                      ...professions.map((pr) => ({
+                        value: pr.name,
+                        label: pr.name,
+                        sublabel: pr.description || undefined,
+                      })),
+                      ...(secondaryRank && !professions.some((pr) => pr.name === secondaryRank)
+                        ? [{ value: secondaryRank, label: secondaryRank }]
+                        : []),
+                    ]}
                   />
                 </div>
 

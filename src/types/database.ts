@@ -32,6 +32,13 @@ export interface Rank {
   created_at: string;
 }
 
+export interface Profession {
+  id: string;
+  name: string;
+  description: string;
+  created_at: string;
+}
+
 export interface Formation {
   id: string;
   name: string;
