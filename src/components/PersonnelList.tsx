@@ -367,30 +367,118 @@ function CommandHierarchyTree({
   allProfilesById: Record<string, Profile>;
   onlineUserIds: Set<string>;
 }) {
-  const { roots, childrenMap } = useMemo(() => {
+  const { roots, childrenMap, hasDirectLinks } = useMemo(() => {
     const idSet = new Set(profiles.map((p) => p.id));
     const cMap: Record<string, Profile[]> = {};
     const rList: Profile[] = [];
+    let linksCount = 0;
 
     for (const p of profiles) {
-      if (p.commander_id && idSet.has(p.commander_id) && p.commander_id !== p.id) {
-        if (!cMap[p.commander_id]) cMap[p.commander_id] = [];
-        cMap[p.commander_id].push(p);
+      // Explicit commander OR leader of player's formation
+      const parentId =
+        p.commander_id && idSet.has(p.commander_id) && p.commander_id !== p.id
+          ? p.commander_id
+          : p.formation?.leader_id &&
+            idSet.has(p.formation.leader_id) &&
+            p.formation.leader_id !== p.id
+          ? p.formation.leader_id
+          : null;
+
+      if (parentId) {
+        if (!cMap[parentId]) cMap[parentId] = [];
+        cMap[parentId].push(p);
+        linksCount++;
       } else {
         rList.push(p);
       }
     }
-    return { roots: rList, childrenMap: cMap };
+    return { roots: rList, childrenMap: cMap, hasDirectLinks: linksCount > 0 };
   }, [profiles]);
+
+  const [treeMode, setTreeMode] = useState<'ranks' | 'commanders'>(() =>
+    hasDirectLinks ? 'commanders' : 'ranks'
+  );
+
+  // Group profiles into hierarchy tiers by rank_order (descending)
+  const rankTiers = useMemo(() => {
+    const buckets = new Map<
+      string,
+      { label: string; order: number; members: Profile[] }
+    >();
+    for (const p of profiles) {
+      const order = p.rank?.rank_order ?? 0;
+      const label = p.rank?.name || 'Без звания';
+      const key = `${order}::${label}`;
+      const existing = buckets.get(key);
+      if (existing) {
+        existing.members.push(p);
+      } else {
+        buckets.set(key, { label, order, members: [p] });
+      }
+    }
+    return Array.from(buckets.values()).sort((a, b) => b.order - a.order);
+  }, [profiles]);
+
+  function renderCard(node: Profile, subsCount = 0, compact = false) {
+    const isOnline = onlineUserIds.has(node.id);
+    const deputy = node.deputy_id ? allProfilesById[node.deputy_id] : null;
+    return (
+      <Link
+        href={`/personnel/${node.id}`}
+        className={`flex items-center justify-between gap-3 p-3.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.1] hover:border-white/30 transition-all ${
+          compact ? 'min-w-[220px] max-w-[290px]' : 'min-w-[260px] max-w-xl w-full'
+        }`}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="relative shrink-0">
+            <img
+              src={getMinecraftAvatarUrl(node.minecraft_nick, 40)}
+              alt={node.minecraft_nick}
+              className="w-9 h-9 rounded-lg grayscale contrast-110 border border-white/15"
+            />
+            <span
+              className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0e0e10] ${
+                isOnline ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-neutral-600'
+              }`}
+            />
+          </div>
+          <div className="min-w-0">
+            <div className="text-sm font-medium text-white flex items-center gap-1.5">
+              <span className="truncate">{node.minecraft_nick}</span>
+              {node.is_superadmin && (
+                <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-white text-black font-semibold shrink-0">
+                  ОГ
+                </span>
+              )}
+            </div>
+            <div className="text-[11px] font-mono text-neutral-500 mt-0.5 truncate">
+              {node.secondary_rank
+                ? node.secondary_rank
+                : node.formation
+                ? node.formation.name
+                : node.callsign || 'Без формирования'}
+              {deputy ? ` · Зам: ${deputy.minecraft_nick}` : ''}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col items-end gap-1 shrink-0">
+          <span className="mono-pill text-white text-[10px]">
+            {node.rank?.name || 'Без звания'}
+          </span>
+          {subsCount > 0 && (
+            <span className="text-[10px] font-mono text-neutral-500">↓ {subsCount}</span>
+          )}
+        </div>
+      </Link>
+    );
+  }
 
   function renderBranch(node: Profile, depth: number, visited: Set<string>) {
     if (visited.has(node.id)) return null;
     const nextVisited = new Set(visited);
     nextVisited.add(node.id);
-
     const subs = childrenMap[node.id] ?? [];
-    const isOnline = onlineUserIds.has(node.id);
-    const deputy = node.deputy_id ? allProfilesById[node.deputy_id] : null;
 
     return (
       <div key={node.id} className={depth > 0 ? 'relative pl-6 sm:pl-9 pt-3' : 'pt-2'}>
@@ -407,52 +495,7 @@ function CommandHierarchyTree({
           </>
         )}
 
-        <Link
-          href={`/personnel/${node.id}`}
-          className="inline-flex flex-wrap sm:flex-nowrap items-center justify-between gap-4 p-3.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.1] hover:border-white/25 transition-colors min-w-[260px] max-w-xl w-full"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="relative shrink-0">
-              <img
-                src={getMinecraftAvatarUrl(node.minecraft_nick, 40)}
-                alt={node.minecraft_nick}
-                className="w-10 h-10 rounded-lg grayscale contrast-110 border border-white/15"
-              />
-              <span
-                className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#0e0e10] ${
-                  isOnline
-                    ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
-                    : 'bg-neutral-600'
-                }`}
-              />
-            </div>
-            <div className="min-w-0">
-              <div className="text-sm font-medium text-white flex items-center gap-2">
-                <span className="truncate">{node.minecraft_nick}</span>
-                {node.callsign && (
-                  <span className="text-xs font-mono text-neutral-400">
-                    «{node.callsign}»
-                  </span>
-                )}
-              </div>
-              <div className="text-[11px] font-mono text-neutral-500 mt-0.5 truncate">
-                {node.formation ? node.formation.name : 'Без формирования'}
-                {deputy ? ` · Зам: ${deputy.minecraft_nick}` : ''}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="mono-pill text-white text-[10px]">
-              {node.rank?.name || 'Без звания'}
-            </span>
-            {subs.length > 0 && (
-              <span className="text-[10px] font-mono text-neutral-500">
-                ↓ {subs.length}
-              </span>
-            )}
-          </div>
-        </Link>
+        {renderCard(node, subs.length, false)}
 
         {subs.length > 0 && (
           <div className="space-y-1">
@@ -463,7 +506,7 @@ function CommandHierarchyTree({
     );
   }
 
-  if (roots.length === 0) {
+  if (profiles.length === 0) {
     return (
       <div className="panel p-12 text-center text-xs font-mono text-neutral-500">
         Нет бойцов для отображения дерева.
@@ -472,18 +515,79 @@ function CommandHierarchyTree({
   }
 
   return (
-    <div className="panel p-6 space-y-5 overflow-x-auto">
-      <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
-        <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
-          Схема подчинения
+    <div className="panel p-6 space-y-6 overflow-x-auto">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
+        <div>
+          <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-300">
+            Дерево командования
+          </div>
+          <div className="text-[11px] font-mono text-neutral-500 mt-0.5">
+            {treeMode === 'ranks'
+              ? 'Иерархия по ступеням званий сверху вниз'
+              : 'Связи по полю «Непосредственный командир» и главам формирований'}
+          </div>
         </div>
-        <span className="text-[11px] font-mono text-neutral-500">
-          Строится автоматически по полю «Непосредственный командир»
-        </span>
+
+        <div className="inline-flex gap-1 p-1 rounded-full bg-white/[0.04] border border-white/[0.08]">
+          <button
+            type="button"
+            onClick={() => setTreeMode('ranks')}
+            className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
+              treeMode === 'ranks'
+                ? 'bg-white text-black'
+                : 'text-neutral-400 hover:text-white'
+            }`}
+          >
+            По званиям
+          </button>
+          <button
+            type="button"
+            onClick={() => setTreeMode('commanders')}
+            className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
+              treeMode === 'commanders'
+                ? 'bg-white text-black'
+                : 'text-neutral-400 hover:text-white'
+            }`}
+          >
+            По командирам
+          </button>
+        </div>
       </div>
-      <div className="space-y-5">
-        {roots.map((root) => renderBranch(root, 0, new Set()))}
-      </div>
+
+      {treeMode === 'ranks' ? (
+        <div className="flex flex-col items-center py-2">
+          {rankTiers.map((tier, tierIdx) => (
+            <div key={`${tier.order}-${tier.label}`} className="w-full flex flex-col items-center">
+              {tierIdx > 0 && (
+                <div className="flex flex-col items-center" aria-hidden="true">
+                  <div className="w-px h-6 bg-white/25" />
+                  <div className="w-2 h-2 rotate-45 border-r border-b border-white/40 -mt-1.5 mb-2" />
+                </div>
+              )}
+
+              <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-neutral-500 mb-2.5">
+                {tier.label} · {tier.members.length}
+              </div>
+
+              <div className="relative flex flex-wrap justify-center gap-3 w-full max-w-5xl">
+                {tier.members.length > 1 && (
+                  <div
+                    aria-hidden="true"
+                    className="hidden sm:block absolute -top-2 left-1/4 right-1/4 h-px bg-white/15"
+                  />
+                )}
+                {tier.members.map((member) => (
+                  <div key={member.id}>{renderCard(member, 0, true)}</div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-5">
+          {roots.map((root) => renderBranch(root, 0, new Set()))}
+        </div>
+      )}
     </div>
   );
 }

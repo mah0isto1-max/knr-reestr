@@ -236,6 +236,7 @@ export interface Vehicle {
   home_marker_id: string | null;
   image_url: string;
   notes: string;
+  is_museum?: boolean;
   ground_trials?: GroundTrials | null;
   air_trials?: AirTrials | null;
   created_at: string;
@@ -257,6 +258,7 @@ export interface VehicleApplication {
   description: string;
   notes: string;
   image_url: string;
+  is_museum?: boolean;
   ground_trials?: GroundTrials | null;
   air_trials?: AirTrials | null;
   crew_formation_id: string | null;

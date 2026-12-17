@@ -148,7 +148,7 @@ export function TransportRegistry({
   const canApprove =
     hasPermission(actor, 'transport_approve') || hasPermission(actor, 'transport_manage');
 
-  const [viewTab, setViewTab] = useState<'registry' | 'applications'>('registry');
+  const [viewTab, setViewTab] = useState<'registry' | 'museum' | 'applications'>('registry');
   const [vehicles, setVehicles] = useState<Vehicle[]>(initialVehicles);
   const [applications, setApplications] =
     useState<VehicleApplication[]>(initialApplications);
@@ -224,20 +224,31 @@ export function TransportRegistry({
   const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [imageUrlInput, setImageUrlInput] = useState('');
   const [notes, setNotes] = useState('');
+  const [isMuseum, setIsMuseum] = useState(false);
   const [groundTrials, setGroundTrials] = useState<GroundTrials>(EMPTY_GROUND_TRIALS);
   const [airTrials, setAirTrials] = useState<AirTrials>(EMPTY_AIR_TRIALS);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const pendingCount = useMemo(
-    () => applications.filter((a) => a.status === 'pending').length,
+  const registryVehicles = useMemo(
+    () => vehicles.filter((v) => !v.is_museum),
+    [vehicles]
+  );
+  const museumVehicles = useMemo(
+    () => vehicles.filter((v) => Boolean(v.is_museum)),
+    [vehicles]
+  );
+  const pendingApplications = useMemo(
+    () => applications.filter((a) => a.status === 'pending'),
     [applications]
   );
+  const pendingCount = pendingApplications.length;
 
   const filtered = useMemo(() => {
+    const source = viewTab === 'museum' ? museumVehicles : registryVehicles;
     const q = search.trim().toLowerCase();
-    return vehicles.filter((v) => {
+    return source.filter((v) => {
       if (typeFilter !== 'all' && v.type !== typeFilter) return false;
       if (statusFilter !== 'all' && v.status !== statusFilter) return false;
       if (q) {
@@ -247,7 +258,7 @@ export function TransportRegistry({
       }
       return true;
     });
-  }, [vehicles, search, typeFilter, statusFilter]);
+  }, [viewTab, registryVehicles, museumVehicles, search, typeFilter, statusFilter]);
 
   function flashNotice(text: string) {
     setNotice(text);
@@ -269,6 +280,7 @@ export function TransportRegistry({
     setImageUrls([]);
     setImageUrlInput('');
     setNotes('');
+    setIsMuseum(viewTab === 'museum');
     setGroundTrials(EMPTY_GROUND_TRIALS);
     setAirTrials(EMPTY_AIR_TRIALS);
     setError(null);
@@ -299,6 +311,7 @@ export function TransportRegistry({
     setImageUrls(parseVehicleImages(v.image_url));
     setImageUrlInput('');
     setNotes(v.notes || '');
+    setIsMuseum(Boolean(v.is_museum));
     setGroundTrials({ ...EMPTY_GROUND_TRIALS, ...(v.ground_trials ?? {}) });
     setAirTrials({ ...EMPTY_AIR_TRIALS, ...(v.air_trials ?? {}) });
     setError(null);
@@ -378,6 +391,7 @@ export function TransportRegistry({
             description: trialNotes.trim(),
             notes: notes.trim(),
             image_url: serializedImages,
+            is_museum: isMuseum,
             ground_trials: trialsPayload,
             air_trials: airTrialsPayload,
             crew_formation_id: crewFormationId || null,
@@ -436,6 +450,7 @@ export function TransportRegistry({
         home_marker_id: homeMarkerId || null,
         image_url: serializedImages,
         notes: notes.trim(),
+        is_museum: isMuseum,
         ground_trials: trialsPayload,
         air_trials: airTrialsPayload,
         updated_at: new Date().toISOString(),
@@ -504,6 +519,7 @@ export function TransportRegistry({
         trial_notes: app.description || '',
         notes: app.notes || '',
         image_url: app.image_url || '',
+        is_museum: Boolean(app.is_museum),
         ground_trials: app.ground_trials ?? null,
         air_trials: app.air_trials ?? null,
         assigned_profile_id: app.submitted_by || null,
@@ -527,49 +543,30 @@ export function TransportRegistry({
       return;
     }
 
-    // 2. Mark application approved
-    const { error: updErr } = await supabase
-      .from('vehicle_applications')
-      .update({
-        status: 'approved',
-        reviewed_by: actor?.id ?? null,
-        review_comment: 'Одобрено и внесено в реестр',
-      })
-      .eq('id', app.id);
+    // 2. Remove approved application from pending queue
+    await supabase.from('vehicle_applications').delete().eq('id', app.id);
 
-    if (!updErr) {
-      if (createdVehicle) {
-        setVehicles((prev) => [createdVehicle as Vehicle, ...prev]);
-      }
-      setApplications((prev) =>
-        prev.map((a) =>
-          a.id === app.id
-            ? {
-                ...a,
-                status: 'approved',
-                reviewed_by: actor?.id ?? null,
-                reviewer: actor
-                  ? { id: actor.id, minecraft_nick: actor.minecraft_nick, callsign: actor.callsign }
-                  : null,
-                review_comment: 'Одобрено и внесено в реестр',
-              }
-            : a
-        )
-      );
-      flashNotice(`Заявка «${app.hull_number} ${app.name}» одобрена и добавлена в реестр.`);
-      void fetch('/api/discord/notify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          event: 'vehicle_app_reviewed',
-          status: 'approved',
-          targetProfileId: app.submitted_by,
-          title: `${app.hull_number} ${app.name}`,
-          reason: 'Одобрено и внесено в реестр',
-        }),
-      });
-      router.refresh();
+    if (createdVehicle) {
+      setVehicles((prev) => [createdVehicle as Vehicle, ...prev]);
     }
+    setApplications((prev) => prev.filter((a) => a.id !== app.id));
+    flashNotice(
+      `Заявка «${app.hull_number} ${app.name}» одобрена и перенесена в ${
+        app.is_museum ? 'Музей' : 'Реестр'
+      }.`
+    );
+    void fetch('/api/discord/notify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event: 'vehicle_app_reviewed',
+        status: 'approved',
+        targetProfileId: app.submitted_by,
+        title: `${app.hull_number} ${app.name}`,
+        reason: app.is_museum ? 'Одобрено и добавлено в Музей' : 'Одобрено и внесено в Реестр',
+      }),
+    });
+    router.refresh();
   }
 
   async function confirmRejectApplication(reason?: string) {
@@ -578,32 +575,14 @@ export function TransportRegistry({
     setRejectTarget(null);
 
     const supabase = createClient();
-    const { error: updErr } = await supabase
+    const { error: delErr } = await supabase
       .from('vehicle_applications')
-      .update({
-        status: 'rejected',
-        reviewed_by: actor?.id ?? null,
-        review_comment: (reason || '').trim() || 'Отклонено командованием',
-      })
+      .delete()
       .eq('id', app.id);
 
-    if (!updErr) {
-      setApplications((prev) =>
-        prev.map((a) =>
-          a.id === app.id
-            ? {
-                ...a,
-                status: 'rejected',
-                reviewed_by: actor?.id ?? null,
-                reviewer: actor
-                  ? { id: actor.id, minecraft_nick: actor.minecraft_nick, callsign: actor.callsign }
-                  : null,
-                review_comment: (reason || '').trim() || 'Отклонено командованием',
-              }
-            : a
-        )
-      );
-      flashNotice(`Заявка «${app.hull_number}» отклонена.`);
+    if (!delErr) {
+      setApplications((prev) => prev.filter((a) => a.id !== app.id));
+      flashNotice(`Заявка «${app.hull_number}» отклонена и удалена.`);
       void fetch('/api/discord/notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -674,8 +653,8 @@ export function TransportRegistry({
         </div>
       )}
 
-      {/* Registry / Applications Switcher */}
-      <div className="inline-flex gap-1 p-1 rounded-full bg-white/[0.04] border border-white/[0.08]">
+      {/* Registry / Museum / Applications Switcher */}
+      <div className="inline-flex flex-wrap gap-1 p-1 rounded-full bg-white/[0.04] border border-white/[0.08]">
         <button
           type="button"
           onClick={() => setViewTab('registry')}
@@ -683,7 +662,16 @@ export function TransportRegistry({
             viewTab === 'registry' ? 'bg-white text-black' : 'text-neutral-400 hover:text-white'
           }`}
         >
-          Реестр ({vehicles.length})
+          Реестр ({registryVehicles.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewTab('museum')}
+          className={`px-4 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+            viewTab === 'museum' ? 'bg-white text-black' : 'text-neutral-400 hover:text-white'
+          }`}
+        >
+          Музей ({museumVehicles.length})
         </button>
         <button
           type="button"
@@ -709,8 +697,13 @@ export function TransportRegistry({
         </button>
       </div>
 
-      {viewTab === 'registry' ? (
+      {viewTab === 'registry' || viewTab === 'museum' ? (
         <>
+          {viewTab === 'museum' && (
+            <div className="p-3.5 rounded-xl bg-white/[0.025] border border-white/[0.08] text-xs text-neutral-400">
+              Музей техники КНР — существующие проекты и образцы, которые ещё не построены в мире.
+            </div>
+          )}
           {/* Filters */}
           <div className="panel p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="relative">
@@ -978,22 +971,22 @@ export function TransportRegistry({
       ) : (
         /* APPLICATIONS TAB */
         <div className="space-y-4">
-          {applications.length === 0 ? (
+          {pendingApplications.length === 0 ? (
             <div className="panel p-14 text-center space-y-3">
               <div className="text-xs font-mono text-neutral-500">
-                Заявок на регистрацию транспорта пока нет.
+                Ожидающих заявок на регистрацию транспорта нет.
               </div>
               <button
                 type="button"
                 onClick={openApplicationModal}
                 className="btn-primary px-4 py-2 text-xs cursor-pointer"
               >
-                Подать первую заявку
+                Подать заявку
               </button>
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {applications.map((app) => {
+              {pendingApplications.map((app) => {
                 const tp = VEHICLE_TYPE_META[app.type] ?? VEHICLE_TYPE_META.ground;
                 const isPending = app.status === 'pending';
                 const isApproved = app.status === 'approved';
@@ -1006,8 +999,15 @@ export function TransportRegistry({
                           <VehicleTypeIcon type={app.type} className="w-5 h-5" />
                         </span>
                         <div className="min-w-0">
-                          <div className="text-xs font-mono text-neutral-400">
-                            {app.hull_number} · {tp.label}
+                          <div className="text-xs font-mono text-neutral-400 flex items-center gap-1.5">
+                            <span>
+                              {app.hull_number} · {tp.label}
+                            </span>
+                            {app.is_museum && (
+                              <span className="px-1.5 py-0.5 rounded bg-white/10 text-white text-[9px] uppercase">
+                                Музей
+                              </span>
+                            )}
                           </div>
                           <div className="text-base font-medium text-white truncate">
                             {app.name}
@@ -1342,11 +1342,33 @@ export function TransportRegistry({
               </div>
             )}
 
-            {editorMode === 'application' && (
+            {editorMode === 'application' && !isMuseum && (
               <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.1] text-xs text-neutral-300">
-                Регистрации подлежит только уже построенный транспорт, ожидающий постановки на учёт.
+                В Реестр принимается только уже построенный транспорт. Для ещё не построенных
+                образцов выберите раздел «Музей».
               </div>
             )}
+
+            <div className="inline-flex gap-1 p-1 rounded-full bg-white/[0.04] border border-white/[0.08]">
+              <button
+                type="button"
+                onClick={() => setIsMuseum(false)}
+                className={`px-3.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                  !isMuseum ? 'bg-white text-black' : 'text-neutral-400 hover:text-white'
+                }`}
+              >
+                Реестр (построен)
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsMuseum(true)}
+                className={`px-3.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                  isMuseum ? 'bg-white text-black' : 'text-neutral-400 hover:text-white'
+                }`}
+              >
+                Музей (не построен)
+              </button>
+            </div>
 
             <div
               className={

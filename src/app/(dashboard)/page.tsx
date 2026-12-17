@@ -30,7 +30,8 @@ export default async function DashboardHomePage() {
     supabase.from('formations').select('*').order('name', { ascending: true }),
     supabase
       .from('vehicles')
-      .select('id, hull_number, name, type, status, role_bz, trial_notes')
+      .select('id, hull_number, name, type, status, role_bz, trial_notes, is_museum')
+      .eq('is_museum', false)
       .order('updated_at', { ascending: false }),
     supabase
       .from('map_markers')
