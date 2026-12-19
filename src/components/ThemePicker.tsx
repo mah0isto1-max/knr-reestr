@@ -11,7 +11,13 @@ import {
   reducedMotionQuery,
 } from '@/lib/themes';
 
-export function ThemePicker({ expanded = false }: { expanded?: boolean }) {
+export function ThemePicker({
+  expanded = false,
+  inline = false,
+}: {
+  expanded?: boolean;
+  inline?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string>(defaultTheme);
   const [animated, setAnimated] = useState(true);
@@ -98,26 +104,32 @@ export function ThemePicker({ expanded = false }: { expanded?: boolean }) {
         if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
       }}
     >
-      <button
-        ref={trigger}
-        type="button"
-        title="Тема оформления"
-        aria-label="Тема оформления"
-        className="tool-button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <Palette size={18} />
-        {expanded && (
-          <>
-            Тема <ChevronDown size={14} />
-          </>
-        )}
-      </button>
-      {open && (
-        <div className="theme-options panel-elevated" role="group" aria-label="Выбор темы">
+      {!inline && (
+        <button
+          ref={trigger}
+          type="button"
+          title="Тема оформления"
+          aria-label="Тема оформления"
+          className="tool-button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <Palette size={18} />
+          {expanded && (
+            <>
+              Тема <ChevronDown size={14} />
+            </>
+          )}
+        </button>
+      )}
+      {(inline || open) && (
+        <div
+          className={inline ? 'theme-options theme-inline' : 'theme-options panel-elevated'}
+          role="group"
+          aria-label="Выбор темы"
+        >
           <div className="theme-title">
-            Оформление <span>{themes.length} тем</span>
+            {inline ? 'Тема приложений' : 'Оформление'} <span>{themes.length} тем</span>
           </div>
           <div className="theme-grid">
             {themes.map((theme) => (

@@ -16,9 +16,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'КНР Реестр — Командный центр',
+  title: 'KNR OS — Картонная Народная Республика',
   description:
-    'Закрытый командный портал Картонной Народной Республики: реестр званий, учёт техники и тактическая карта.',
+    'Рабочий стол Картонной Народной Республики. Приложения, профиль KNR ID и военный реестр.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

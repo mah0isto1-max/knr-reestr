@@ -1,3 +1,4 @@
+import { loginDestination } from '@/lib/apps';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
@@ -38,7 +39,7 @@ export async function middleware(request: NextRequest) {
 
   // If Supabase env vars are not configured yet, redirect to /login setup screen
   if (!supabaseUrl || !supabaseAnonKey) {
-    if (pathname !== '/login') {
+    if (pathname !== '/login' && pathname !== '/') {
       const url = request.nextUrl.clone();
       url.pathname = '/login';
       return NextResponse.redirect(url);
@@ -67,9 +68,10 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if ((!user && pathname !== '/login') || (user && pathname === '/login')) {
-    const url = request.nextUrl.clone();
-    url.pathname = user ? '/' : '/login';
+  if ((!user && pathname !== '/login' && pathname !== '/') || (user && pathname === '/login')) {
+    const target = loginDestination(user ? request.nextUrl.searchParams.get('next') : pathname);
+    const url = new URL(user ? target : '/login', request.url);
+    if (!user && target !== '/') url.searchParams.set('next', target);
     const redirect = NextResponse.redirect(url);
     // Preserve refreshed or cleared session cookies on redirects as well.
     for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);

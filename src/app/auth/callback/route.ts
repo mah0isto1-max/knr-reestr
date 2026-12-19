@@ -1,3 +1,4 @@
+import { loginDestination } from '@/lib/apps';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -5,9 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
-  const nextParam = searchParams.get('next') || '';
-  const safeNext =
-    nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '';
+  const destination = loginDestination(searchParams.get('next'));
   const oauthError = searchParams.get('error_description') || searchParams.get('error');
 
   if (oauthError) {
@@ -97,7 +96,7 @@ export async function GET(request: NextRequest) {
           })
           .eq('id', user.id);
       }
-      redirectPath = safeNext || '/';
+      redirectPath = destination;
     }
   } catch {
     redirectPath = '/pending';

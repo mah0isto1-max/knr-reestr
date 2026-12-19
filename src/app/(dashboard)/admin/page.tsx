@@ -1,3 +1,6 @@
+import { redirect } from 'next/navigation';
+import { requireViewer } from '@/lib/viewer';
+import { hasAnyAdminAccess } from '@/lib/permissions';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { AdminPanel } from '@/components/AdminPanel';
 import type {
@@ -13,6 +16,7 @@ import type {
 export const dynamic = 'force-dynamic';
 
 export default async function AdminPage() {
+  if (!hasAnyAdminAccess(await requireViewer())) redirect('/army');
   const supabase = await createServerSupabaseClient();
 
   const [

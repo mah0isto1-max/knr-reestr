@@ -22,7 +22,7 @@ import { KnrBoxLogo } from '@/components/Icons';
 import { ThemePicker } from '@/components/ThemePicker';
 
 const pages = [
-  { href: '/', label: 'Штаб', icon: LayoutDashboard },
+  { href: '/army', label: 'Штаб', icon: LayoutDashboard },
   { href: '/map', label: 'Карта', icon: Map },
   { href: '/personnel', label: 'Состав', icon: Users },
   { href: '/transport', label: 'Транспорт', icon: Truck },
@@ -71,9 +71,9 @@ export function Sidebar() {
   return (
     <header className="masthead">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-[72px] flex items-center justify-between gap-2">
-        <Link href="/" className="brand">
+        <Link href="/" className="brand" title="На рабочий стол" aria-label="На рабочий стол KNR OS">
           <KnrBoxLogo className="size-8 text-accent" />
-          КНР Реестр
+          KNR OS
         </Link>
         <nav id="navigation" ref={nav} className={open ? 'is-open' : ''} aria-label="Разделы">
           {pages.map(({ href, label, icon: Icon }) => {

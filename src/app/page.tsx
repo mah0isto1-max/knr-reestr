@@ -1,0 +1,17 @@
+import { AuthProvider } from '@/components/AuthProvider';
+import { Desktop } from '@/components/desktop/Desktop';
+import { getViewer } from '@/lib/viewer';
+import './desktop.css';
+
+export const dynamic = 'force-dynamic';
+
+export default async function Home() {
+  const profile = await getViewer();
+  if (!profile) return <Desktop />;
+
+  return (
+    <AuthProvider initialProfile={profile}>
+      <Desktop />
+    </AuthProvider>
+  );
+}
