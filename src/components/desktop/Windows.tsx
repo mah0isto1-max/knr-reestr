@@ -12,17 +12,12 @@ import {
   ChevronsUp,
   Clock3,
   Fingerprint,
-  LogOut,
   Medal,
   RotateCcw,
-  ShieldCheck,
-  UserRound,
 } from 'lucide-react';
 import { ThemePicker } from '@/components/ThemePicker';
 import { apps, appIds, type AppId } from '@/lib/apps';
-import { PERSONNEL_STATUS_META } from '@/lib/constants';
-import { PassportBook } from './Passport';
-import { hasPermission, hasAnyAdminAccess } from '@/lib/permissions';
+import { Identity } from './Identity';
 import { createClient } from '@/lib/supabase/client';
 import type { Profile } from '@/types/database';
 import { wallpapers, type Preferences, type Wallpaper } from './preferences';
@@ -114,21 +109,6 @@ export function Settings({
 }
 
 export function Account({ profile, login }: { profile: Profile | null; login: () => void }) {
-  const [tab, setTab] = useState<'passport' | 'registry' | 'account'>('passport');
-  const [exiting, setExiting] = useState(false);
-  const [error, setError] = useState(false);
-  async function logout() {
-    setExiting(true);
-    try {
-      const result = await createClient().auth.signOut({ scope: 'local' });
-      if (result.error) throw result.error;
-      window.location.replace('/');
-    } catch {
-      setError(true);
-      setExiting(false);
-    }
-  }
-
   if (!profile)
     return (
       <div className="os-guest">
@@ -141,72 +121,7 @@ export function Account({ profile, login }: { profile: Profile | null; login: ()
       </div>
     );
 
-  const canBrowse = hasPermission(profile, 'manage_accounts');
-  const active = tab === 'registry' && !canBrowse ? 'passport' : tab;
-  const facts = [
-    ['Позывной', profile.callsign || 'Не указан'],
-    ['Звание', profile.rank?.name || 'Без звания'],
-    ['Формирование', profile.formation?.name || 'Не назначено'],
-    ['Discord', profile.discord_username || 'Не привязан'],
-    ['В реестре с', new Date(profile.joined_at).toLocaleDateString('ru-RU')],
-  ];
-  return (
-    <>
-      <div className="os-segments">
-        <button aria-pressed={active === 'passport'} onClick={() => setTab('passport')}>
-          Паспорт
-        </button>
-        {canBrowse && (
-          <button aria-pressed={active === 'registry'} onClick={() => setTab('registry')}>
-            Реестр
-          </button>
-        )}
-        <button aria-pressed={active === 'account'} onClick={() => setTab('account')}>
-          Профиль
-        </button>
-      </div>
-      {active !== 'account' ? (
-        <PassportBook key={profile.id + active} userId={profile.id} registry={active === 'registry'} />
-      ) : (
-        <div className="os-account">
-          <section>
-            <span className="os-monogram" aria-hidden="true">
-              {profile.minecraft_nick.slice(0, 1).toUpperCase()}
-            </span>
-            <div>
-              <h3>{profile.minecraft_nick}</h3>
-              <p>{PERSONNEL_STATUS_META[profile.status]?.label}</p>
-            </div>
-          </section>
-          <dl>
-            {facts.map(([name, value]) => (
-              <div key={name}>
-                <dt>{name}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <Link href={'/personnel/' + profile.id}>
-            <UserRound />
-            Моё досье
-            <ArrowUpRight />
-          </Link>
-          {hasAnyAdminAccess(profile) && (
-            <Link href="/admin">
-              <ShieldCheck />
-              Управление реестром
-              <ArrowUpRight />
-            </Link>
-          )}
-          <button type="button" onClick={logout} disabled={exiting}>
-            <LogOut />
-            Выйти из аккаунта
-          </button>
-          {error && <p role="alert">Не удалось выйти. Проверьте соединение и повторите попытку.</p>}
-        </div>
-      )}
-    </>
-  );
+  return <Identity key={profile.id} profile={profile} />;
 }
 
 type Activity = { id: string; date: string; title: string; rank?: boolean };

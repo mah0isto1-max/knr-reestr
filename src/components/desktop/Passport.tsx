@@ -1,11 +1,22 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Check, ChevronRight, Copy, Search, ShieldCheck } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  ChevronRight,
+  Copy,
+  Search,
+  ShieldCheck,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { KnrBoxLogo } from '@/components/Icons';
 import { createClient } from '@/lib/supabase/client';
+import { Portrait, SkinEditor, useSkin, type Skin, type SkinState } from './Skin';
 
 type Document = {
+  profile_id: string;
   serial: number;
   issued_at: string;
   profile: { minecraft_nick: string; callsign: string };
@@ -15,10 +26,27 @@ function number(serial: number) {
   return 'KNR-' + String(serial).padStart(6, '0');
 }
 
-function PassportCard({ doc }: { doc: Document }) {
+function PassportCard({
+  doc,
+  state,
+  editable = false,
+}: {
+  doc: Document;
+  state: SkinState;
+  editable?: boolean;
+}) {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [closeUp, setCloseUp] = useState(false);
+  const [draft, preview] = useState<Skin | null>(null);
   const serial = number(doc.serial);
+  const skin = draft || state.skin;
+  const nick = doc.profile.minecraft_nick;
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2200);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
   async function copy() {
     try {
@@ -40,17 +68,37 @@ function PassportCard({ doc }: { doc: Document }) {
             <br />
             Республика
           </span>
-          <ShieldCheck size={21} />
+          <b>
+            <ShieldCheck size={17} /> KNR ID
+          </b>
         </div>
         <div className="passport-person">
-          <span>Паспорт гражданина</span>
-          <strong>{doc.profile.minecraft_nick}</strong>
-          {doc.profile.callsign && <div>«{doc.profile.callsign}»</div>}
+          <div>
+            <span>Паспорт гражданина</span>
+            <strong className={nick.length > 12 ? 'id-long' : ''}>{nick}</strong>
+            {doc.profile.callsign && <div>«{doc.profile.callsign}»</div>}
+          </div>
+          <button
+            type="button"
+            className="passport-photo"
+            aria-busy={!skin && !state.failed}
+            disabled={!skin?.png}
+            aria-label={closeUp ? 'Показать скин целиком' : 'Приблизить портрет'}
+            data-zoom={closeUp}
+            onClick={() => setCloseUp(!closeUp)}
+          >
+            <Portrait skin={skin} nick={nick} />
+            {skin?.png &&
+              (closeUp ? <ZoomOut aria-hidden size={14} /> : <ZoomIn aria-hidden size={14} />)}
+          </button>
         </div>
         <div className="passport-data">
           <div>
-            <span>Номер</span>
-            <b>{serial}</b>
+            <span>Номер паспорта</span>
+            <button title="Скопировать номер" aria-label="Скопировать номер" onClick={copy}>
+              <b>{serial}</b>
+              {copied ? <Check size={15} /> : <Copy size={14} />}
+            </button>
           </div>
           <div>
             <span>Дата выдачи</span>
@@ -58,16 +106,33 @@ function PassportCard({ doc }: { doc: Document }) {
           </div>
         </div>
       </article>
-      <button className="tool-button" onClick={copy}>
-        {copied ? <Check size={16} /> : <Copy size={16} />}
-        {copied ? 'Номер скопирован' : 'Скопировать номер'}
-      </button>
-      {failed && <p role="alert">Браузер запретил копирование. Выделите номер на карточке.</p>}
+      {copied && <p role="status">Номер скопирован</p>}
+      {failed && <p role="alert">Не удалось скопировать. Выделите номер на карточке.</p>}
+      {editable ? (
+        <SkinEditor state={state} draft={draft} preview={preview} />
+      ) : state.failed || state.skin?.unavailable ? (
+        <p role="alert">Не удалось загрузить скин.</p>
+      ) : state.skin?.missing ? (
+        <p>Скин Mojang не найден.</p>
+      ) : null}
     </div>
   );
 }
 
-export function PassportBook({ userId, registry }: { userId: string; registry: boolean }) {
+function RegistryCard({ doc }: { doc: Document }) {
+  const state = useSkin(doc.profile_id);
+  return <PassportCard doc={doc} state={state} />;
+}
+
+export function PassportBook({
+  userId,
+  registry,
+  skin,
+}: {
+  userId: string;
+  registry: boolean;
+  skin: SkinState;
+}) {
   const [rows, setRows] = useState<Document[] | null>(null);
   const [selected, setSelected] = useState<Document | null>(null);
   const [query, setQuery] = useState('');
@@ -83,7 +148,7 @@ export function PassportBook({ userId, registry }: { userId: string; registry: b
       while (!controller.signal.aborted) {
         let request = db
           .from('knr_passports')
-          .select('serial, issued_at, profile:profiles!inner(minecraft_nick, callsign)')
+          .select('profile_id, serial, issued_at, profile:profiles!inner(minecraft_nick, callsign)')
           .order('serial')
           .range(items.length, items.length + size - 1);
         if (!registry) request = request.eq('profile_id', userId);
@@ -117,15 +182,29 @@ export function PassportBook({ userId, registry }: { userId: string; registry: b
         </button>
       </div>
     );
-  if (!rows) return <p role="status">Загрузка документов…</p>;
-  if (!registry) return rows[0] ? <PassportCard doc={rows[0]} /> : <p>Паспорт ещё не выдан.</p>;
+  if (!rows)
+    return (
+      <div className="id-loading" role="status">
+        Загрузка документов…
+      </div>
+    );
+  if (!registry)
+    return rows[0] ? (
+      <PassportCard doc={rows[0]} state={skin} editable />
+    ) : (
+      <p>Паспорт ещё не выдан.</p>
+    );
   if (selected)
     return (
       <>
         <button className="passport-back" onClick={() => setSelected(null)}>
           <ArrowLeft size={16} /> Все паспорта
         </button>
-        <PassportCard doc={selected} />
+        {selected.profile_id === userId ? (
+          <PassportCard doc={selected} state={skin} />
+        ) : (
+          <RegistryCard doc={selected} />
+        )}
       </>
     );
 

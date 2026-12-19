@@ -119,7 +119,7 @@ function WindowFrame({
         close();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) close();
+        if (panel !== 'profile' && event.target === event.currentTarget) close();
       }}
     >
       <div>
