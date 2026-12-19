@@ -1,12 +1,8 @@
 // Registry links and local windows share one catalogue and a stable display order.
 export const apps = {
   army: { title: 'Армия', path: '/army', keywords: 'штаб реестр звания' },
-  map: { title: 'Карта', path: '/map', keywords: 'тактическая метки базы' },
-  personnel: { title: 'Состав', path: '/personnel', keywords: 'личный состав бойцы игроки' },
-  transport: { title: 'Транспорт', path: '/transport', keywords: 'техника машины' },
-  grants: { title: 'Гранты', path: '/grants', keywords: 'проекты финансирование' },
-  profile: { title: 'KNR ID', path: null, keywords: 'аккаунт профиль досье' },
-  notes: { title: 'Заметки', path: null, keywords: 'блокнот записи' },
+  map: { title: 'Карта', path: '/atlas', keywords: 'гражданская места метки' },
+  profile: { title: 'KNR ID', path: null, keywords: 'паспорт документы гражданство аккаунт профиль' },
   settings: { title: 'Настройки', path: null, keywords: 'обои темы оформление значки' },
 } as const;
 
@@ -18,7 +14,7 @@ export function loginDestination(next: string | null) {
   if (
     next &&
     (Object.values(apps).some((app) => app.path === next) ||
-      next === '/admin' ||
+      ['/admin', '/map', '/personnel', '/transport', '/grants'].includes(next) ||
       next === '/?app=profile' ||
       /^\/personnel\/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(next))
   )

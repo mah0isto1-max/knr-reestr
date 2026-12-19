@@ -9,12 +9,11 @@ import { KnrBoxLogo } from '@/components/Icons';
 import { useAuth } from '@/components/AuthProvider';
 import { apps, type AppId } from '@/lib/apps';
 import { defaults, preferenceKey, readPreferences, type Preferences } from './preferences';
-import { Account, Notes, Notifications, Settings } from './Windows';
+import { Account, Notifications, Settings } from './Windows';
 
 const panels = {
   login: 'Вход в KNR OS',
   profile: 'KNR ID',
-  notes: 'Заметки',
   settings: 'Настройки',
   notifications: 'Уведомления',
   search: 'Поиск приложений',
@@ -210,7 +209,7 @@ export function Desktop() {
       if (!profile) open('login', path);
       else if (panel) router.replace(path);
       else router.push(path);
-    } else if (id === 'settings' || id === 'profile' || id === 'notes') {
+    } else if (id === 'settings' || id === 'profile') {
       open(id);
     }
   }
@@ -335,7 +334,6 @@ export function Desktop() {
           {panel === 'profile' && (
             <Account profile={profile} login={() => open('login', '/?app=profile')} />
           )}
-          {panel === 'notes' && <Notes key={profile?.id} userId={profile?.id} />}
           {panel === 'settings' && (
             <Settings prefs={prefs} save={save} move={move} storageError={storageError} />
           )}

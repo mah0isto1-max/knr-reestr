@@ -1,0 +1,106 @@
+.atlas {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  font-size: 14px;
+}
+.atlas header, .atlas-row, .atlas-actions, .atlas-place, .atlas-move, .atlas .btn-primary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.atlas header {
+  gap: 18px;
+  padding: 15px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.atlas h1, .atlas h2 { font-weight: 610; letter-spacing: -.035em; font-size: 18px; }
+.atlas h1 { margin-right: auto; }
+.atlas p { color: var(--muted); line-height: 1.6; white-space: pre-line; }
+.atlas .atlas-error { padding: 10px 18px; color: var(--bad); background: var(--raised); }
+.atlas .btn-primary { padding: 0 14px; min-height: 38px; font-size: 13px; gap: 6px; }
+.atlas-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 14px;
+  padding: 24px;
+  background: radial-gradient(ellipse 59% 60% at 50% 45%, var(--tint), transparent);
+}
+.atlas-empty > svg { color: var(--accent); margin-bottom: 8px; }
+.atlas-empty h2 { font-size: 23px; }
+.atlas-empty p { max-width: 330px; }
+.atlas-empty button { margin-top: 8px; }
+.atlas-workspace { flex: 1; display: grid; min-height: 0; grid-template-columns: 320px 1fr; }
+.atlas-view { grid-column: 2; grid-row: 1; position: relative; isolation: isolate; }
+.atlas-canvas { position: absolute; inset: 0; background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 20px 20px; }
+.atlas-canvas.picking { cursor: crosshair; }
+.atlas-pin, .atlas-place span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 12px var(--font-inter), sans-serif;
+}
+.atlas-pin { box-shadow: 0 1px 8px #0008; border: 2px solid white; }
+.atlas-pin.selected { box-shadow: 0 0 0 6px #3e8cffb3, 0 1px 12px #000a; }
+.atlas-tip {
+  position: absolute;
+  z-index: 1000;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--ink);
+  padding: 9px 14px;
+  background: var(--surface);
+  border-radius: 18px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.atlas aside {
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.atlas-row { justify-content: space-between; }
+.atlas aside .credential { margin: 14px 0; }
+.atlas aside .tactical-input { width: 100%; }
+.atlas aside .credential input { padding-right: 16px; height: 42px; }
+.atlas-place { padding: 10px 5px; width: 100%; text-align: left; border-radius: 9px; }
+.atlas-place:hover { background: var(--tint); }
+.atlas-place span { width: 28px; height: 28px; flex-shrink: 0; }
+.atlas aside strong { display: block; font-size: 20px; margin-top: 20px; }
+.atlas aside p { margin: 8px 0 18px; }
+.atlas form label { display: block; font-weight: 520; margin: 18px 0; }
+.atlas form .tactical-input { margin-top: 6px; font-weight: 400; }
+.atlas-move { color: var(--accent); font-size: 13px; }
+.atlas-actions { margin-top: 22px; }
+@media (max-width: 720px) {
+  .atlas header { padding: 12px; gap: 9px; }
+  .atlas h1 { font-size: 15px; line-height: 1.14; }
+  .atlas header .tool-button { padding: 0 8px; font-size: 12px; }
+  .atlas header a span { display: none; }
+  .atlas-workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: 55% 45%; }
+  .atlas-view { grid-column: 1; }
+  .atlas aside { padding: 16px; border-top: 1px solid var(--line); }
+  .atlas aside .tactical-input { font-size: 16px; }
+}
+
+.atlas-tabs { display: flex; gap: 4px; margin-top: 18px; padding: 4px; background: var(--base); border-radius: 12px; }
+.atlas-tabs button { flex: 1; font-size: 12px; font-weight: 530; min-height: 35px; border-radius: 9px; color: var(--muted); }
+.atlas-tabs button[aria-pressed=true] { color: var(--ink); background: var(--raised); }
+.atlas-status { color: var(--wait); margin-top: 12px; font-size: 13px; }
+.atlas-status[data-status=approved] { color: var(--good); }
+.atlas-status[data-status=rejected] { color: var(--bad); }
+.atlas-place small { color: var(--muted); display: block; margin-top: 3px; }
+.atlas-pin.pending { background: #fabe57; color: #2b1604; }
+.atlas-pin.rejected { background: #ef7182; color: #220812; }
+.atlas-canvas .leaflet-tooltip { white-space: normal; width: max-content; max-width: 200px; overflow-wrap: anywhere; }

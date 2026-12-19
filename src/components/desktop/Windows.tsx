@@ -21,7 +21,8 @@ import {
 import { ThemePicker } from '@/components/ThemePicker';
 import { apps, appIds, type AppId } from '@/lib/apps';
 import { PERSONNEL_STATUS_META } from '@/lib/constants';
-import { hasAnyAdminAccess } from '@/lib/permissions';
+import { PassportBook } from './Passport';
+import { hasPermission, hasAnyAdminAccess } from '@/lib/permissions';
 import { createClient } from '@/lib/supabase/client';
 import type { Profile } from '@/types/database';
 import { wallpapers, type Preferences, type Wallpaper } from './preferences';
@@ -112,52 +113,8 @@ export function Settings({
   );
 }
 
-export function Notes({ userId }: { userId?: string }) {
-  const key = 'knr.note.v1.' + (userId || 'guest');
-  const [value, setValue] = useState('');
-  const [status, setStatus] = useState<'ready' | 'saved' | 'error'>('ready');
-  useEffect(() => {
-    try {
-      setValue(localStorage.getItem(key) || '');
-    } catch {
-      setStatus('error');
-    }
-  }, [key]);
-
-  function write(next: string) {
-    setValue(next);
-    try {
-      if (next) localStorage.setItem(key, next);
-      else localStorage.removeItem(key);
-      setStatus('saved');
-    } catch {
-      setStatus('error');
-    }
-  }
-  return (
-    <div className="os-notes">
-      <textarea
-        className="tactical-input"
-        aria-label="Текст заметки"
-        rows={10}
-        maxLength={20000}
-        value={value}
-        onChange={(event) => write(event.target.value)}
-        placeholder="Запишите идею или координаты…"
-      />
-      <p role="status">
-        {status === 'error'
-          ? 'Хранилище недоступно. Скопируйте текст перед закрытием.'
-          : status === 'saved'
-            ? 'Сохранено в этом браузере'
-            : 'Автосохранение в этом браузере'}
-        {!userId && ' · Гостевая заметка'}
-      </p>
-    </div>
-  );
-}
-
 export function Account({ profile, login }: { profile: Profile | null; login: () => void }) {
+  const [tab, setTab] = useState<'passport' | 'registry' | 'account'>('passport');
   const [exiting, setExiting] = useState(false);
   const [error, setError] = useState(false);
   async function logout() {
@@ -176,14 +133,16 @@ export function Account({ profile, login }: { profile: Profile | null; login: ()
     return (
       <div className="os-guest">
         <Fingerprint size={48} strokeWidth={1.4} />
-        <h3>Единый аккаунт KNR ID</h3>
-        <p>Войдите, чтобы открыть свой профиль, военный реестр и другие приложения КНР.</p>
+        <h3>Паспорт КНР</h3>
+        <p>Войдите в KNR ID, чтобы увидеть свой игровой паспорт и данные профиля.</p>
         <button className="btn-primary" onClick={login}>
           Войти в KNR OS <ArrowUpRight size={17} />
         </button>
       </div>
     );
 
+  const canBrowse = hasPermission(profile, 'manage_accounts');
+  const active = tab === 'registry' && !canBrowse ? 'passport' : tab;
   const facts = [
     ['Позывной', profile.callsign || 'Не указан'],
     ['Звание', profile.rank?.name || 'Без звания'],
@@ -192,42 +151,61 @@ export function Account({ profile, login }: { profile: Profile | null; login: ()
     ['В реестре с', new Date(profile.joined_at).toLocaleDateString('ru-RU')],
   ];
   return (
-    <div className="os-account">
-      <section>
-        <span className="os-monogram" aria-hidden="true">
-          {profile.minecraft_nick.slice(0, 1).toUpperCase()}
-        </span>
-        <div>
-          <h3>{profile.minecraft_nick}</h3>
-          <p>{PERSONNEL_STATUS_META[profile.status]?.label}</p>
+    <>
+      <div className="os-segments">
+        <button aria-pressed={active === 'passport'} onClick={() => setTab('passport')}>
+          Паспорт
+        </button>
+        {canBrowse && (
+          <button aria-pressed={active === 'registry'} onClick={() => setTab('registry')}>
+            Реестр
+          </button>
+        )}
+        <button aria-pressed={active === 'account'} onClick={() => setTab('account')}>
+          Профиль
+        </button>
+      </div>
+      {active !== 'account' ? (
+        <PassportBook key={profile.id + active} userId={profile.id} registry={active === 'registry'} />
+      ) : (
+        <div className="os-account">
+          <section>
+            <span className="os-monogram" aria-hidden="true">
+              {profile.minecraft_nick.slice(0, 1).toUpperCase()}
+            </span>
+            <div>
+              <h3>{profile.minecraft_nick}</h3>
+              <p>{PERSONNEL_STATUS_META[profile.status]?.label}</p>
+            </div>
+          </section>
+          <dl>
+            {facts.map(([name, value]) => (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <Link href={'/personnel/' + profile.id}>
+            <UserRound />
+            Моё досье
+            <ArrowUpRight />
+          </Link>
+          {hasAnyAdminAccess(profile) && (
+            <Link href="/admin">
+              <ShieldCheck />
+              Управление реестром
+              <ArrowUpRight />
+            </Link>
+          )}
+          <button type="button" onClick={logout} disabled={exiting}>
+            <LogOut />
+            Выйти из аккаунта
+          </button>
+          {error && <p role="alert">Не удалось выйти. Проверьте соединение и повторите попытку.</p>}
         </div>
-      </section>
-      <dl>
-        {facts.map(([name, value]) => (
-          <div key={name}>
-            <dt>{name}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <Link href={'/personnel/' + profile.id}>
-        <UserRound />
-        Моё досье
-        <ArrowUpRight />
-      </Link>
-      {hasAnyAdminAccess(profile) && (
-        <Link href="/admin">
-          <ShieldCheck />
-          Управление реестром
-          <ArrowUpRight />
-        </Link>
       )}
-      <button type="button" onClick={logout} disabled={exiting}>
-        <LogOut />
-        Выйти из аккаунта
-      </button>
-      {error && <p role="alert">Не удалось выйти. Проверьте соединение и повторите попытку.</p>}
-    </div>
+    </>
   );
 }
 

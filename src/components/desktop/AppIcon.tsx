@@ -1,23 +1,10 @@
-import {
-  CarFront,
-  IdCard,
-  Landmark,
-  Map,
-  Settings,
-  Shield,
-  StickyNote,
-  UsersRound,
-} from 'lucide-react';
+import { IdCard, Map, Settings, Shield } from 'lucide-react';
 import type { AppId } from '@/lib/apps';
 
 const icons = {
   army: Shield,
   map: Map,
-  personnel: UsersRound,
-  transport: CarFront,
-  grants: Landmark,
   profile: IdCard,
-  notes: StickyNote,
   settings: Settings,
 };
 
