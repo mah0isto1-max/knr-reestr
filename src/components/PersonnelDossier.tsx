@@ -315,36 +315,36 @@ export function PersonnelDossier({
     <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 space-y-6">
       <Link
         href="/personnel"
-        className="inline-flex items-center gap-1.5 text-xs font-mono text-neutral-400 hover:text-white transition-colors"
+        className="inline-flex items-center gap-1.5 text-xs font-mono text-muted hover:text-ink transition-colors"
       >
         <ArrowLeft className="w-3.5 h-3.5" /> Назад к личному составу
       </Link>
 
       {/* Dossier Header */}
-      <div className="panel p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-        <div className="flex items-center gap-5">
+      <div className="dossier panel p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 min-w-0 max-w-full">
           <img
             src={getMinecraftAvatarUrl(target.minecraft_nick, 96)}
             alt={target.minecraft_nick}
-            className="w-20 h-20 rounded-2xl grayscale contrast-110 border border-white/15 shrink-0"
+            className="w-20 h-20 rounded-2xl border border-ink/15 shrink-0"
           />
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-white">
+              <h1 className="text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-ink">
                 {target.minecraft_nick}
               </h1>
               {target.callsign && (
-                <span className="font-mono text-sm text-neutral-400">«{target.callsign}»</span>
+                <span className="font-mono text-sm text-muted">«{target.callsign}»</span>
               )}
               {target.is_superadmin && (
-                <span className="px-2 py-0.5 rounded-full bg-white text-black text-[10px] font-mono font-semibold">
+                <span className="px-2 py-0.5 rounded-full bg-accent text-on-accent text-[10px] font-mono font-semibold">
                   ВЫСШЕЕ ОГ
                 </span>
               )}
               {ledFormations.map((lf) => (
                 <span
                   key={lf.id}
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white text-black text-[10px] font-mono font-semibold"
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-accent text-on-accent text-[10px] font-mono font-semibold"
                 >
                   <Crown className="w-3 h-3" />
                   Глава: {lf.name}
@@ -363,11 +363,11 @@ export function PersonnelDossier({
                 />
                 {isTargetOnline ? 'Онлайн на сайте' : 'Не в сети'}
               </span>
-              <span className="mono-pill text-white">
+              <span className="mono-pill text-ink">
                 {target.rank?.name || 'Без звания'} (ранг {target.rank?.rank_order ?? 0})
               </span>
               {secondaryRank && (
-                <span className="mono-pill border-white/25 bg-white/[0.06] text-neutral-100">
+                <span className="mono-pill border-ink/25 bg-ink/[0.06] text-soft">
                   {secondaryRank}
                 </span>
               )}
@@ -386,7 +386,7 @@ export function PersonnelDossier({
                     setTimeout(() => setCopiedDiscord(false), 1600);
                   }}
                   title="Нажмите, чтобы скопировать Discord"
-                  className="mono-pill hover:border-white/35 hover:text-white transition-colors cursor-pointer"
+                  className="mono-pill hover:border-ink/35 hover:text-ink transition-colors cursor-pointer"
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -397,9 +397,9 @@ export function PersonnelDossier({
                   </svg>
                   <span>{discordUsername || discordId}</span>
                   {copiedDiscord ? (
-                    <Check className="w-3 h-3 text-white" />
+                    <Check className="w-3 h-3 text-ink" />
                   ) : (
-                    <Copy className="w-3 h-3 text-neutral-500" />
+                    <Copy className="w-3 h-3 text-muted" />
                   )}
                 </button>
               ) : isSelf ? (
@@ -407,7 +407,7 @@ export function PersonnelDossier({
                   type="button"
                   disabled={linkingDiscord}
                   onClick={handleLinkDiscord}
-                  className="mono-pill !bg-white !text-black !border-white font-medium hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer"
+                  className="mono-pill !bg-accent !text-on-accent !border-accent font-medium hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer"
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -421,12 +421,12 @@ export function PersonnelDossier({
               ) : null}
             </div>
 
-            <div className="flex flex-wrap gap-4 mt-3 text-xs font-mono text-neutral-500">
+            <div className="flex flex-wrap gap-4 mt-3 text-xs font-mono text-muted">
               <span>@{target.username}</span>
               {commander && (
                 <Link
                   href={`/personnel/${commander.id}`}
-                  className="hover:text-white transition-colors"
+                  className="hover:text-ink transition-colors"
                 >
                   Командир: {commander.minecraft_nick}
                 </Link>
@@ -434,7 +434,7 @@ export function PersonnelDossier({
               {deputy && (
                 <Link
                   href={`/personnel/${deputy.id}`}
-                  className="hover:text-white transition-colors"
+                  className="hover:text-ink transition-colors"
                 >
                   Заместитель: {deputy.minecraft_nick}
                 </Link>
@@ -446,29 +446,29 @@ export function PersonnelDossier({
                     setElevateMsg(null);
                     setElevateOpen(true);
                   }}
-                  className="inline-flex items-center gap-1 text-neutral-600 hover:text-neutral-200 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 text-muted hover:text-soft transition-colors cursor-pointer"
                 >
                   <Shield className="w-3 h-3" /> Права ОГ
                 </button>
               )}
-              {elevateMsg && <span className="text-white">{elevateMsg}</span>}
-              {linkError && <span className="text-neutral-300">{linkError}</span>}
+              {elevateMsg && <span className="text-ink">{elevateMsg}</span>}
+              {linkError && <span className="text-soft">{linkError}</span>}
             </div>
           </div>
         </div>
 
         <div className="flex gap-3 shrink-0">
-          <div className="px-5 py-3 rounded-xl bg-white/[0.03] border border-white/[0.08] text-center">
-            <div className="text-2xl font-light font-mono text-white">{awardsOnly.length}</div>
-            <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500">
+          <div className="px-5 py-3 rounded-xl bg-ink/[0.03] border border-ink/[0.08] text-center">
+            <div className="text-2xl font-light font-mono text-ink">{awardsOnly.length}</div>
+            <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-muted">
               Наград
             </div>
           </div>
-          <div className="px-5 py-3 rounded-xl bg-white/[0.03] border border-white/[0.08] text-center">
-            <div className="text-2xl font-light font-mono text-neutral-300">
+          <div className="px-5 py-3 rounded-xl bg-ink/[0.03] border border-ink/[0.08] text-center">
+            <div className="text-2xl font-light font-mono text-soft">
               {reprimandsOnly.filter((r) => r.is_active).length}
             </div>
-            <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500">
+            <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-muted">
               Выговоров
             </div>
           </div>
@@ -480,16 +480,16 @@ export function PersonnelDossier({
         <div className="space-y-6 lg:col-span-2">
           {canEditDossier ? (
             <form onSubmit={handleSaveDossier} className="panel p-6 space-y-4">
-              <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
-                <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
+              <div className="flex items-center justify-between border-b border-ink/[0.08] pb-3">
+                <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-muted">
                   Редактирование личного дела
                 </h2>
-                {feedback && <span className="text-xs font-mono text-white">{feedback}</span>}
+                {feedback && <span className="text-xs font-mono text-ink">{feedback}</span>}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                     Ник Minecraft
                   </label>
                   <input
@@ -500,7 +500,7 @@ export function PersonnelDossier({
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                     Позывной
                   </label>
                   <input
@@ -513,7 +513,7 @@ export function PersonnelDossier({
 
                 {(canPromote || actor?.is_superadmin) && (
                   <div className="min-w-0">
-                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                       Основное звание
                     </label>
                     <CustomSelect
@@ -532,7 +532,7 @@ export function PersonnelDossier({
                 )}
 
                 <div className="min-w-0">
-                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                     Профессия
                   </label>
                   <CustomSelect
@@ -553,7 +553,7 @@ export function PersonnelDossier({
                 </div>
 
                 <div className="min-w-0">
-                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                     Статус службы
                   </label>
                   <CustomSelect
@@ -567,7 +567,7 @@ export function PersonnelDossier({
                 </div>
 
                 <div className="min-w-0">
-                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                     Формирование
                   </label>
                   <CustomSelect
@@ -586,7 +586,7 @@ export function PersonnelDossier({
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                     Непосредственный командир
                   </label>
                   <PlayerPicker
@@ -599,7 +599,7 @@ export function PersonnelDossier({
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                     Доверенный заместитель
                   </label>
                   <PlayerPicker
@@ -612,7 +612,7 @@ export function PersonnelDossier({
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                     Discord ник
                   </label>
                   <input
@@ -625,7 +625,7 @@ export function PersonnelDossier({
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                     Discord ID
                   </label>
                   <input
@@ -639,7 +639,7 @@ export function PersonnelDossier({
 
                 {rankId !== (target.rank_id || '') && (
                   <div>
-                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-white mb-1">
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-ink mb-1">
                       Основание смены звания
                     </label>
                     <input
@@ -654,7 +654,7 @@ export function PersonnelDossier({
               </div>
 
               <div>
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                   Служебные заметки
                 </label>
                 <textarea
@@ -677,24 +677,24 @@ export function PersonnelDossier({
           ) : (
             target.notes && (
               <div className="panel p-6">
-                <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400 mb-2">
+                <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-muted mb-2">
                   Характеристика
                 </h2>
-                <p className="text-sm text-neutral-300 whitespace-pre-wrap">{target.notes}</p>
+                <p className="text-sm text-soft whitespace-pre-wrap">{target.notes}</p>
               </div>
             )
           )}
 
           {/* Awards & Reprimands */}
           <div className="panel p-6 space-y-4">
-            <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
+            <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-muted">
               Награды и взыскания
             </h2>
 
             {canIssueAwards && (
               <form
                 onSubmit={handleAddAwardReprimand}
-                className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.08] space-y-3"
+                className="p-4 rounded-xl bg-ink/[0.02] border border-ink/[0.08] space-y-3"
               >
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <CustomSelect
@@ -734,7 +734,7 @@ export function PersonnelDossier({
             )}
 
             {awards.length === 0 ? (
-              <div className="text-xs font-mono text-neutral-500 py-4 text-center">
+              <div className="text-xs font-mono text-muted py-4 text-center">
                 Записей нет.
               </div>
             ) : (
@@ -746,27 +746,27 @@ export function PersonnelDossier({
                       key={rec.id}
                       className={`p-4 rounded-xl border flex items-start justify-between gap-3 ${
                         rec.is_active
-                          ? 'bg-white/[0.03] border-white/[0.12]'
-                          : 'bg-white/[0.01] border-white/[0.05] opacity-50'
+                          ? 'bg-ink/[0.03] border-ink/[0.12]'
+                          : 'bg-ink/[0.01] border-ink/[0.05] opacity-50'
                       }`}
                     >
                       <div className="flex items-start gap-3">
                         {isAward ? (
-                          <Award className="w-4 h-4 text-white mt-0.5 shrink-0" />
+                          <Award className="w-4 h-4 text-ink mt-0.5 shrink-0" />
                         ) : (
-                          <AlertOctagon className="w-4 h-4 text-neutral-400 mt-0.5 shrink-0" />
+                          <AlertOctagon className="w-4 h-4 text-muted mt-0.5 shrink-0" />
                         )}
                         <div>
-                          <div className="text-sm font-medium text-white flex items-center gap-2">
+                          <div className="text-sm font-medium text-ink flex items-center gap-2">
                             {rec.title}
                             {!isAward && !rec.is_active && (
                               <span className="mono-pill text-[9px]">СНЯТО</span>
                             )}
                           </div>
                           {rec.description && (
-                            <p className="text-xs text-neutral-400 mt-1">{rec.description}</p>
+                            <p className="text-xs text-muted mt-1">{rec.description}</p>
                           )}
-                          <div className="text-[11px] font-mono text-neutral-500 mt-1.5">
+                          <div className="text-[11px] font-mono text-muted mt-1.5">
                             {rec.issuer?.minecraft_nick ?? 'Штаб ОГ'} •{' '}
                             {new Date(rec.created_at).toLocaleDateString('ru-RU')}
                           </div>
@@ -776,7 +776,7 @@ export function PersonnelDossier({
                         <button
                           type="button"
                           onClick={() => toggleRecordActive(rec)}
-                          className="text-[11px] font-mono text-neutral-400 hover:text-white shrink-0 cursor-pointer"
+                          className="text-[11px] font-mono text-muted hover:text-ink shrink-0 cursor-pointer"
                         >
                           {rec.is_active ? 'Снять' : 'Вернуть'}
                         </button>
@@ -793,17 +793,17 @@ export function PersonnelDossier({
         <div className="space-y-6">
           <div className="panel p-6 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
+              <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-muted">
                 Закреплённая техника
               </h2>
               {vehicles.length > 0 && (
-                <span className="text-[11px] font-mono text-neutral-500">
+                <span className="text-[11px] font-mono text-muted">
                   {vehicles.length}
                 </span>
               )}
             </div>
             {vehicles.length === 0 ? (
-              <div className="text-xs font-mono text-neutral-500 py-2">
+              <div className="text-xs font-mono text-muted py-2">
                 Техника не закреплена.
               </div>
             ) : (
@@ -820,15 +820,15 @@ export function PersonnelDossier({
                     <Link
                       key={v.id}
                       href="/transport"
-                      className="block p-3.5 rounded-xl bg-white/[0.02] border border-white/[0.08] hover:border-white/25 transition-colors space-y-1"
+                      className="block p-3.5 rounded-xl bg-ink/[0.02] border border-ink/[0.08] hover:border-ink/25 transition-colors space-y-1"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs text-white">{v.hull_number}</span>
+                        <span className="font-mono text-xs text-ink">{v.hull_number}</span>
                         <span className="mono-pill text-[9px]">{vst.label}</span>
                       </div>
-                      <div className="text-sm text-neutral-200">{v.name}</div>
+                      <div className="text-sm text-soft">{v.name}</div>
                       {roles.length > 0 && (
-                        <div className="text-[10px] font-mono text-neutral-500">
+                        <div className="text-[10px] font-mono text-muted">
                           {roles.join(' · ')}
                         </div>
                       )}
@@ -840,7 +840,7 @@ export function PersonnelDossier({
                   <button
                     type="button"
                     onClick={() => setShowAllVehicles((prev) => !prev)}
-                    className="btn-secondary w-full py-2 text-xs font-mono text-neutral-200 hover:text-white cursor-pointer"
+                    className="btn-secondary w-full py-2 text-xs font-mono text-soft hover:text-ink cursor-pointer"
                   >
                     {showAllVehicles
                       ? 'Свернуть список'
@@ -852,11 +852,11 @@ export function PersonnelDossier({
           </div>
 
           <div className="panel p-6 space-y-3">
-            <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
+            <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-muted">
               История повышений
             </h2>
             {history.length === 0 ? (
-              <div className="text-xs font-mono text-neutral-500 py-2">
+              <div className="text-xs font-mono text-muted py-2">
                 Изменений звания нет.
               </div>
             ) : (
@@ -864,15 +864,15 @@ export function PersonnelDossier({
                 {history.map((h) => (
                   <div
                     key={h.id}
-                    className="p-3.5 rounded-xl bg-white/[0.02] border border-white/[0.08] text-xs space-y-1"
+                    className="p-3.5 rounded-xl bg-ink/[0.02] border border-ink/[0.08] text-xs space-y-1"
                   >
-                    <div className="font-mono text-white">
-                      <span className="text-neutral-500">{h.old_rank?.name || '—'}</span>
+                    <div className="font-mono text-ink">
+                      <span className="text-muted">{h.old_rank?.name || '—'}</span>
                       {' → '}
                       <span>{h.new_rank?.name || '—'}</span>
                     </div>
-                    {h.reason && <div className="text-neutral-400">{h.reason}</div>}
-                    <div className="text-[10px] font-mono text-neutral-500">
+                    {h.reason && <div className="text-muted">{h.reason}</div>}
+                    <div className="text-[10px] font-mono text-muted">
                       {h.changer?.minecraft_nick ?? 'Штаб'} •{' '}
                       {new Date(h.created_at).toLocaleDateString('ru-RU')}
                     </div>

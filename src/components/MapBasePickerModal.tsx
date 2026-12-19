@@ -174,14 +174,14 @@ export function MapBasePickerModal({
     <div className="fixed inset-0 z-[2500] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="panel-elevated w-full max-w-4xl h-[78vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-ink/[0.08] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <MapPin className="w-4 h-4 text-white" />
+            <MapPin className="w-4 h-4 text-ink" />
             <div>
-              <h3 className="text-sm font-medium text-white">
+              <h3 className="text-sm font-medium text-ink">
                 Выбор точки базирования на карте
               </h3>
-              <p className="text-xs text-neutral-400">
+              <p className="text-xs text-muted">
                 Кликните по нужной метке на карте и подтвердите выбор
               </p>
             </div>
@@ -189,7 +189,8 @@ export function MapBasePickerModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-neutral-400 hover:text-white p-1 cursor-pointer"
+            aria-label="Закрыть"
+            className="text-muted hover:text-ink p-1 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -201,22 +202,22 @@ export function MapBasePickerModal({
         </div>
 
         {/* Footer Confirm Bar */}
-        <div className="px-5 py-3.5 border-t border-white/[0.08] bg-[#0b0b0d] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="text-xs font-mono text-neutral-300">
+        <div className="px-5 py-3.5 border-t border-ink/[0.08] bg-surface flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs font-mono text-soft">
             {hoveredOrSelected ? (
               <span>
                 Выбрано:{' '}
-                <span className="text-white font-semibold">{hoveredOrSelected.title}</span>{' '}
-                <span className="text-neutral-500">
+                <span className="text-ink font-semibold">{hoveredOrSelected.title}</span>{' '}
+                <span className="text-muted">
                   (X: {hoveredOrSelected.coord_x}, Z: {hoveredOrSelected.coord_z})
                 </span>
               </span>
             ) : (
-              <span className="text-neutral-500">Точка на карте не выбрана</span>
+              <span className="text-muted">Точка на карте не выбрана</span>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={onClose}

@@ -75,7 +75,7 @@ export function PersonnelList({
         if (statusFilter !== 'all' && p.status !== statusFilter) return false;
         if (q) {
           const hay =
-            `${p.minecraft_nick} ${p.callsign} ${p.username} ${p.rank?.name ?? ''} ${p.secondary_rank ?? ''} ${p.formation?.name ?? ''}`.toLowerCase();
+            `${p.minecraft_nick} ${p.callsign ?? ''} ${p.username ?? ''} ${p.rank?.name ?? ''} ${p.secondary_rank ?? ''} ${p.formation?.name ?? ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -90,24 +90,24 @@ export function PersonnelList({
 
   return (
     <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-10 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="space-y-1.5">
-          <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-neutral-500">
-            Военная иерархия КНР
+          <div className="eyebrow">
+            Звания и формирования
           </div>
-          <h1 className="text-3xl sm:text-4xl font-medium tracking-[-0.03em] text-white">
-            Реестр званий и состав
+          <h1 className="text-3xl sm:text-4xl font-medium tracking-[-0.03em] text-ink">
+            Личный состав
           </h1>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="inline-flex gap-1 p-1 rounded-full bg-white/[0.04] border border-white/[0.08]">
+          <div className="inline-flex flex-wrap gap-1 p-1 rounded-xl bg-ink/[0.04] border border-ink/[0.08]">
             <button
               type="button"
               onClick={() => setViewMode('table')}
               className={`px-3 py-1 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 viewMode === 'table'
-                  ? 'bg-white text-black'
-                  : 'text-neutral-400 hover:text-white'
+                  ? 'bg-accent text-on-accent'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               <List className="w-3.5 h-3.5" /> Таблица
@@ -117,20 +117,21 @@ export function PersonnelList({
               onClick={() => setViewMode('tree')}
               className={`px-3 py-1 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 viewMode === 'tree'
-                  ? 'bg-white text-black'
-                  : 'text-neutral-400 hover:text-white'
+                  ? 'bg-accent text-on-accent'
+                  : 'text-muted hover:text-ink'
               }`}
             >
-              <GitFork className="w-3.5 h-3.5" /> Дерево командования
+              <GitFork className="w-3.5 h-3.5" /> Иерархия
             </button>
           </div>
           <button
             type="button"
+            aria-pressed={onlyOnline}
             onClick={() => setOnlyOnline((v) => !v)}
             className={`mono-pill cursor-pointer transition-colors ${
               onlyOnline
-                ? '!bg-white !text-black !border-white font-semibold'
-                : 'hover:border-white/30'
+                ? '!bg-accent !text-on-accent !border-accent font-semibold'
+                : 'hover:border-ink/30'
             }`}
           >
             <span
@@ -151,9 +152,10 @@ export function PersonnelList({
       {/* Filters */}
       <div className="panel p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="relative">
-          <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
+            aria-label="Поиск бойцов"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Ник, позывной, отряд..."
@@ -201,6 +203,18 @@ export function PersonnelList({
         />
       </div>
 
+      {(search || rankFilter !== 'all' || statusFilter !== 'all' || formationFilter !== 'all' || onlyOnline) && (
+        <button type="button" className="text-accent text-sm hover:underline"
+          onClick={() => {
+            setSearch('');
+            setRankFilter('all');
+            setStatusFilter('all');
+            setFormationFilter('all');
+            setOnlyOnline(false);
+          }}>
+          Сбросить фильтры
+        </button>
+      )}
       {viewMode === 'tree' ? (
         <CommandHierarchyTree
           profiles={filtered}
@@ -208,12 +222,12 @@ export function PersonnelList({
           onlineUserIds={onlineUserIds}
         />
       ) : (
-        /* Monochrome Table */
-        <div className="panel overflow-hidden">
+        /* Reflow the table as cards on narrow screens. */
+        <div className="panel roster overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-white/[0.08] text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500">
+              <tr className="border-b border-ink/[0.08] text-[10px] font-mono uppercase tracking-[0.14em] text-muted">
                 <th className="py-3.5 px-5">Боец / Позывной</th>
                 <th className="py-3.5 px-5">Звание</th>
                 <th className="py-3.5 px-5">Формирование</th>
@@ -222,12 +236,12 @@ export function PersonnelList({
                 <th className="py-3.5 px-5 text-right">Дело</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.06]">
+            <tbody className="divide-y divide-ink/[0.06]">
               {filtered.length === 0 ? (
                 <tr>
                   <td
                     colSpan={6}
-                    className="py-12 text-center text-xs font-mono text-neutral-500"
+                    className="py-12 text-center text-xs font-mono text-muted"
                   >
                     Бойцы не найдены.
                   </td>
@@ -242,9 +256,9 @@ export function PersonnelList({
                   return (
                     <tr
                       key={p.id}
-                      className="hover:bg-white/[0.025] transition-colors group"
+                      className="hover:bg-ink/[0.025] transition-colors group"
                     >
-                      <td className="py-3.5 px-5">
+                      <td data-label="Боец" className="py-3.5 px-5">
                         <Link
                           href={`/personnel/${p.id}`}
                           className="flex items-center gap-3"
@@ -253,11 +267,11 @@ export function PersonnelList({
                             <img
                               src={getMinecraftAvatarUrl(p.minecraft_nick, 40)}
                               alt={p.minecraft_nick}
-                              className="w-9 h-9 rounded-lg grayscale contrast-110 border border-white/15"
+                              className="w-9 h-9 rounded-lg border border-ink/15"
                             />
                             <span
                               title={isOnline ? 'Онлайн на сайте' : 'Не в сети'}
-                              className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#0e0e10] ${
+                              className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-surface ${
                                 isOnline
                                   ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
                                   : 'bg-neutral-600'
@@ -265,71 +279,71 @@ export function PersonnelList({
                             />
                           </div>
                           <div>
-                            <div className="text-sm font-medium text-white flex items-center gap-2">
+                            <div className="text-sm font-medium text-ink flex flex-wrap items-center gap-2">
                               {p.minecraft_nick}
                               {p.is_superadmin && (
-                                <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-white text-black font-semibold">
+                                <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-accent text-on-accent font-semibold">
                                   ОГ
                                 </span>
                               )}
                               {isOnline && (
-                                <span className="text-[10px] font-mono text-emerald-400">
+                                <span className="text-[10px] font-mono text-good">
                                   • онлайн
                                 </span>
                               )}
                             </div>
-                            <div className="text-xs font-mono text-neutral-500">
+                            <div className="text-xs font-mono text-muted">
                               {p.callsign || `@${p.username}`}
                             </div>
                           </div>
                         </Link>
                       </td>
 
-                      <td className="py-3.5 px-5">
+                      <td data-label="Звание" className="py-3.5 px-5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="mono-pill text-white">
+                          <span className="mono-pill text-ink">
                             {p.rank?.name || 'Без звания'}
                           </span>
                           {p.secondary_rank && (
-                            <span className="mono-pill text-neutral-300 border-white/15">
+                            <span className="mono-pill text-soft border-ink/15">
                               {p.secondary_rank}
                             </span>
                           )}
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-5">
+                      <td data-label="Формирование" className="py-3.5 px-5">
                         {p.formation ? (
                           <div>
-                            <div className="text-sm text-neutral-200">{p.formation.name}</div>
-                            <div className="text-[11px] font-mono text-neutral-500">
+                            <div className="text-sm text-soft">{p.formation.name}</div>
+                            <div className="text-[11px] font-mono text-muted">
                               Лимит: {p.formation.max_members} бойцов
                             </div>
                           </div>
                         ) : (
-                          <span className="text-xs font-mono text-neutral-600">—</span>
+                          <span className="text-xs font-mono text-muted">—</span>
                         )}
                       </td>
 
-                      <td className="py-3.5 px-5">
+                      <td data-label="Командир" className="py-3.5 px-5">
                         {commander ? (
                           <Link
                             href={`/personnel/${commander.id}`}
-                            className="text-xs font-mono text-neutral-300 hover:text-white transition-colors"
+                            className="text-xs font-mono text-soft hover:text-ink transition-colors"
                           >
                             {commander.minecraft_nick}
                           </Link>
                         ) : (
-                          <span className="text-xs font-mono text-neutral-600">—</span>
+                          <span className="text-xs font-mono text-muted">—</span>
                         )}
                       </td>
 
-                      <td className="py-3.5 px-5">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-mono text-neutral-300 whitespace-nowrap">
+                      <td data-label="Статус" className="py-3.5 px-5">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-mono text-soft whitespace-nowrap">
                           <span
                             className={`w-1.5 h-1.5 rounded-full ${
                               p.status === 'active'
-                                ? 'bg-white shadow-[0_0_6px_#fff]'
+                                ? 'bg-good'
                                 : 'bg-neutral-600'
                             }`}
                           />
@@ -340,7 +354,7 @@ export function PersonnelList({
                       <td className="py-3.5 px-5 text-right">
                         <Link
                           href={`/personnel/${p.id}`}
-                          className="inline-flex items-center gap-1 text-xs font-mono text-neutral-400 hover:text-white transition-colors whitespace-nowrap"
+                          className="inline-flex items-center gap-1 text-xs font-mono text-muted hover:text-ink transition-colors whitespace-nowrap"
                         >
                           Открыть <ArrowUpRight className="w-3.5 h-3.5" />
                         </Link>
@@ -367,7 +381,7 @@ function CommandHierarchyTree({
   allProfilesById: Record<string, Profile>;
   onlineUserIds: Set<string>;
 }) {
-  const { roots, childrenMap, hasDirectLinks } = useMemo(() => {
+  const { roots, childrenMap, hasDirectLinks, unlinked } = useMemo(() => {
     const idSet = new Set(profiles.map((p) => p.id));
     const cMap: Record<string, Profile[]> = {};
     const rList: Profile[] = [];
@@ -392,7 +406,17 @@ function CommandHierarchyTree({
         rList.push(p);
       }
     }
-    return { roots: rList, childrenMap: cMap, hasDirectLinks: linksCount > 0 };
+    // Cyclic commander assignments have no root. Keep those players visible
+    // without inventing a superior or repeating a subtree.
+    const seen = new Set<string>();
+    const queue = [...rList];
+    for (const p of queue) {
+      if (seen.has(p.id)) continue;
+      seen.add(p.id);
+      queue.push(...(cMap[p.id] ?? []));
+    }
+    const unlinked = profiles.filter(p => !seen.has(p.id));
+    return { roots: rList, childrenMap: cMap, hasDirectLinks: linksCount > 0, unlinked };
   }, [profiles]);
 
   const [treeMode, setTreeMode] = useState<'ranks' | 'commanders'>(() =>
@@ -425,7 +449,7 @@ function CommandHierarchyTree({
     return (
       <Link
         href={`/personnel/${node.id}`}
-        className={`flex items-center justify-between gap-3 p-3.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.1] hover:border-white/30 transition-all ${
+        className={`flex items-center justify-between gap-3 p-3.5 rounded-xl bg-ink/[0.03] hover:bg-ink/[0.07] border border-ink/[0.1] hover:border-ink/30 transition-all ${
           compact ? 'min-w-[220px] max-w-[290px]' : 'min-w-[260px] max-w-xl w-full'
         }`}
       >
@@ -434,24 +458,24 @@ function CommandHierarchyTree({
             <img
               src={getMinecraftAvatarUrl(node.minecraft_nick, 40)}
               alt={node.minecraft_nick}
-              className="w-9 h-9 rounded-lg grayscale contrast-110 border border-white/15"
+              className="w-9 h-9 rounded-lg border border-ink/15"
             />
             <span
-              className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0e0e10] ${
+              className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-surface ${
                 isOnline ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-neutral-600'
               }`}
             />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-medium text-white flex items-center gap-1.5">
+            <div className="text-sm font-medium text-ink flex items-center gap-1.5">
               <span className="truncate">{node.minecraft_nick}</span>
               {node.is_superadmin && (
-                <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-white text-black font-semibold shrink-0">
+                <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-accent text-on-accent font-semibold shrink-0">
                   ОГ
                 </span>
               )}
             </div>
-            <div className="text-[11px] font-mono text-neutral-500 mt-0.5 truncate">
+            <div className="text-[11px] font-mono text-muted mt-0.5 truncate">
               {node.secondary_rank
                 ? node.secondary_rank
                 : node.formation
@@ -463,11 +487,11 @@ function CommandHierarchyTree({
         </div>
 
         <div className="flex flex-col items-end gap-1 shrink-0">
-          <span className="mono-pill text-white text-[10px]">
+          <span className="mono-pill text-ink text-[10px]">
             {node.rank?.name || 'Без звания'}
           </span>
           {subsCount > 0 && (
-            <span className="text-[10px] font-mono text-neutral-500">↓ {subsCount}</span>
+            <span className="text-[10px] font-mono text-muted">↓ {subsCount}</span>
           )}
         </div>
       </Link>
@@ -486,11 +510,11 @@ function CommandHierarchyTree({
           <>
             <span
               aria-hidden="true"
-              className="absolute left-2 sm:left-3.5 top-0 bottom-0 w-px bg-white/15"
+              className="absolute left-2 sm:left-3.5 top-0 bottom-0 w-px bg-ink/15"
             />
             <span
               aria-hidden="true"
-              className="absolute left-2 sm:left-3.5 top-9 w-4 sm:w-5 h-px bg-white/20"
+              className="absolute left-2 sm:left-3.5 top-9 w-4 sm:w-5 h-px bg-ink/20"
             />
           </>
         )}
@@ -508,7 +532,7 @@ function CommandHierarchyTree({
 
   if (profiles.length === 0) {
     return (
-      <div className="panel p-12 text-center text-xs font-mono text-neutral-500">
+      <div className="panel p-12 text-center text-xs font-mono text-muted">
         Нет бойцов для отображения дерева.
       </div>
     );
@@ -516,26 +540,26 @@ function CommandHierarchyTree({
 
   return (
     <div className="panel p-6 space-y-6 overflow-x-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/[0.08] pb-3.5">
         <div>
-          <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-300">
+          <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-soft">
             Дерево командования
           </div>
-          <div className="text-[11px] font-mono text-neutral-500 mt-0.5">
+          <div className="text-[11px] font-mono text-muted mt-0.5">
             {treeMode === 'ranks'
               ? 'Иерархия по ступеням званий сверху вниз'
               : 'Связи по полю «Непосредственный командир» и главам формирований'}
           </div>
         </div>
 
-        <div className="inline-flex gap-1 p-1 rounded-full bg-white/[0.04] border border-white/[0.08]">
+        <div className="inline-flex gap-1 p-1 rounded-full bg-ink/[0.04] border border-ink/[0.08]">
           <button
             type="button"
             onClick={() => setTreeMode('ranks')}
             className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
               treeMode === 'ranks'
-                ? 'bg-white text-black'
-                : 'text-neutral-400 hover:text-white'
+                ? 'bg-accent text-on-accent'
+                : 'text-muted hover:text-ink'
             }`}
           >
             По званиям
@@ -545,8 +569,8 @@ function CommandHierarchyTree({
             onClick={() => setTreeMode('commanders')}
             className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
               treeMode === 'commanders'
-                ? 'bg-white text-black'
-                : 'text-neutral-400 hover:text-white'
+                ? 'bg-accent text-on-accent'
+                : 'text-muted hover:text-ink'
             }`}
           >
             По командирам
@@ -560,12 +584,12 @@ function CommandHierarchyTree({
             <div key={`${tier.order}-${tier.label}`} className="w-full flex flex-col items-center">
               {tierIdx > 0 && (
                 <div className="flex flex-col items-center" aria-hidden="true">
-                  <div className="w-px h-6 bg-white/25" />
-                  <div className="w-2 h-2 rotate-45 border-r border-b border-white/40 -mt-1.5 mb-2" />
+                  <div className="w-px h-6 bg-ink/25" />
+                  <div className="w-2 h-2 rotate-45 border-r border-b border-ink/40 -mt-1.5 mb-2" />
                 </div>
               )}
 
-              <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-neutral-500 mb-2.5">
+              <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-muted mb-2.5">
                 {tier.label} · {tier.members.length}
               </div>
 
@@ -573,7 +597,7 @@ function CommandHierarchyTree({
                 {tier.members.length > 1 && (
                   <div
                     aria-hidden="true"
-                    className="hidden sm:block absolute -top-2 left-1/4 right-1/4 h-px bg-white/15"
+                    className="hidden sm:block absolute -top-2 left-1/4 right-1/4 h-px bg-ink/15"
                   />
                 )}
                 {tier.members.map((member) => (
@@ -586,6 +610,12 @@ function CommandHierarchyTree({
       ) : (
         <div className="space-y-5">
           {roots.map((root) => renderBranch(root, 0, new Set()))}
+          {unlinked.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm text-wait">Проверьте связи командования. В этой группе есть замкнутая цепочка.</p>
+              {unlinked.map(p => <div key={p.id}>{renderCard(p)}</div>)}
+            </div>
+          )}
         </div>
       )}
     </div>

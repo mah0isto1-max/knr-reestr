@@ -42,9 +42,9 @@ export default async function DashboardLayout({
 
   return (
     <AuthProvider initialProfile={enrichedProfile}>
-      <div className="min-h-screen flex flex-col mono-ambient-bg text-[#fafafa]">
+      <div className="min-h-screen flex flex-col workspace">
         <Sidebar />
-        <main className="flex-1 flex flex-col min-w-0">{children}</main>
+        <main id="content" className="flex-1 flex flex-col min-w-0">{children}</main>
       </div>
     </AuthProvider>
   );

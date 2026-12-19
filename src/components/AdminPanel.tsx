@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   UserPlus,
@@ -142,50 +142,6 @@ export function AdminPanel({
     inputMode?: { placeholder: string; type?: 'text' | 'password'; minLength?: number };
     onConfirm: (val?: string) => void;
   } | null>(null);
-
-  const tabsContainerRef = useRef<HTMLDivElement | null>(null);
-  const tabBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const [tabSlider, setTabSlider] = useState<{
-    left: number;
-    top: number;
-    width: number;
-    height: number;
-    ready: boolean;
-  }>({
-    left: 0,
-    top: 0,
-    width: 0,
-    height: 0,
-    ready: false,
-  });
-
-  useLayoutEffect(() => {
-    function measure() {
-      const container = tabsContainerRef.current;
-      const activeBtn = tabBtnRefs.current[tab];
-      if (!container || !activeBtn) return;
-      const cRect = container.getBoundingClientRect();
-      const aRect = activeBtn.getBoundingClientRect();
-      if (aRect.width === 0) return;
-      setTabSlider({
-        left: aRect.left - cRect.left,
-        top: aRect.top - cRect.top,
-        width: aRect.width,
-        height: aRect.height,
-        ready: true,
-      });
-    }
-    measure();
-    const ro = tabsContainerRef.current ? new ResizeObserver(measure) : null;
-    if (ro && tabsContainerRef.current) ro.observe(tabsContainerRef.current);
-    window.addEventListener('resize', measure);
-    window.visualViewport?.addEventListener('resize', measure);
-    return () => {
-      ro?.disconnect();
-      window.removeEventListener('resize', measure);
-      window.visualViewport?.removeEventListener('resize', measure);
-    };
-  }, [tab]);
 
   const [accUsername, setAccUsername] = useState('');
   const [accPassword, setAccPassword] = useState('');
@@ -699,8 +655,8 @@ export function AdminPanel({
     return (
       <div className="max-w-xl mx-auto px-4 py-16">
         <div className="panel p-8 text-center space-y-2">
-          <h1 className="text-lg font-medium text-white">Доступ ограничен</h1>
-          <p className="text-xs font-mono text-neutral-400">
+          <h1 className="text-lg font-medium text-ink">Доступ ограничен</h1>
+          <p className="text-xs font-mono text-muted">
             Ваше звание не имеет административных прав Органа управления.
           </p>
         </div>
@@ -711,36 +667,21 @@ export function AdminPanel({
   return (
     <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-10 space-y-6">
       <div className="space-y-1.5">
-        <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-neutral-500">
+        <div className="eyebrow">
           Орган управления
         </div>
-        <h1 className="text-3xl sm:text-4xl font-medium tracking-[-0.03em] text-white">
+        <h1 className="text-3xl sm:text-4xl font-medium tracking-[-0.03em] text-ink">
           Панель управления
         </h1>
       </div>
 
       {notice && (
-        <div className="p-3.5 rounded-xl bg-white/[0.06] border border-white/20 text-xs font-mono text-white">
+        <div className="p-3.5 rounded-xl bg-ink/[0.06] border border-ink/20 text-xs font-mono text-ink">
           {notice}
         </div>
       )}
 
-      {/* Pill Tabs with Smooth Sliding Indicator */}
-      <div
-        ref={tabsContainerRef}
-        className="relative inline-flex flex-wrap gap-1 p-1.5 rounded-full bg-white/[0.04] border border-white/[0.08]"
-      >
-        {tabSlider.ready && (
-          <span
-            aria-hidden="true"
-            style={{
-              transform: `translate(${tabSlider.left}px, ${tabSlider.top}px)`,
-              width: `${tabSlider.width}px`,
-              height: `${tabSlider.height}px`,
-            }}
-            className="absolute left-0 top-0 rounded-full bg-white transition-[transform,width,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none"
-          />
-        )}
+      <div className="admin-tabs panel">
         {availableTabs
           .filter((t) => t.allowed)
           .map((t) => {
@@ -750,12 +691,10 @@ export function AdminPanel({
               <button
                 key={t.id}
                 type="button"
-                ref={(el) => {
-                  tabBtnRefs.current[t.id] = el;
-                }}
+                aria-pressed={active}
                 onClick={() => setTab(t.id)}
                 className={`relative z-10 px-4 py-1.5 rounded-full text-xs font-medium flex items-center gap-2 transition-colors duration-200 cursor-pointer ${
-                  active ? 'text-black' : 'text-neutral-400 hover:text-white'
+                  active ? 'bg-accent text-on-accent' : 'text-muted hover:text-ink'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -769,7 +708,7 @@ export function AdminPanel({
       {tab === 'accounts' && canAccounts && (
         <div className="space-y-6">
           <form onSubmit={handleCreateAccount} className="panel p-6 space-y-4">
-            <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
+            <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-muted">
               Выдача нового аккаунта
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -857,7 +796,7 @@ export function AdminPanel({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-white/[0.08] font-mono text-[10px] uppercase tracking-[0.14em] text-neutral-500">
+                  <tr className="border-b border-ink/[0.08] font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
                     <th className="py-3.5 px-5">Логин</th>
                     <th className="py-3.5 px-5">Ник Minecraft</th>
                     <th className="py-3.5 px-5">Звание</th>
@@ -865,19 +804,19 @@ export function AdminPanel({
                     <th className="py-3.5 px-5 text-right">Действия</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.06]">
+                <tbody className="divide-y divide-ink/[0.06]">
                   {profiles.map((p) => (
-                    <tr key={p.id} className="hover:bg-white/[0.02]">
-                      <td className="py-3.5 px-5 font-mono text-neutral-200">@{p.username}</td>
-                      <td className="py-3.5 px-5 text-white font-medium">{p.minecraft_nick}</td>
-                      <td className="py-3.5 px-5 font-mono text-neutral-400">
+                    <tr key={p.id} className="hover:bg-ink/[0.02]">
+                      <td className="py-3.5 px-5 font-mono text-soft">@{p.username}</td>
+                      <td className="py-3.5 px-5 text-ink font-medium">{p.minecraft_nick}</td>
+                      <td className="py-3.5 px-5 font-mono text-muted">
                         {p.rank?.name || '—'}
                       </td>
-                      <td className="py-3.5 px-5 font-mono text-neutral-400">
+                      <td className="py-3.5 px-5 font-mono text-muted">
                         {p.discord_id ? (
-                          <span className="text-neutral-200">{p.discord_id}</span>
+                          <span className="text-soft">{p.discord_id}</span>
                         ) : (
-                          <span className="text-neutral-600">—</span>
+                          <span className="text-muted">—</span>
                         )}
                       </td>
                       <td className="py-3.5 px-5 text-right space-x-2 whitespace-nowrap">
@@ -899,7 +838,7 @@ export function AdminPanel({
                           <button
                             type="button"
                             onClick={() => handleDeleteAccount(p)}
-                            className="btn-secondary inline-flex items-center p-1.5 text-neutral-400 hover:text-white cursor-pointer"
+                            className="btn-secondary inline-flex items-center p-1.5 text-muted hover:text-ink cursor-pointer"
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
@@ -1009,11 +948,11 @@ export function AdminPanel({
             {/* Left Column: Ranks List + Unranked + Create Rank */}
             <div className="lg:col-span-4 space-y-4">
               <div className="panel p-4 space-y-2">
-                <div className="flex items-center justify-between px-1 pb-2 border-b border-white/[0.08]">
-                  <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-neutral-400">
+                <div className="flex items-center justify-between px-1 pb-2 border-b border-ink/[0.08]">
+                  <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-muted">
                     Звания КНР
                   </span>
-                  <span className="text-[10px] font-mono text-neutral-500">
+                  <span className="text-[10px] font-mono text-muted">
                     {ranks.length} шт.
                   </span>
                 </div>
@@ -1029,15 +968,15 @@ export function AdminPanel({
                         onClick={() => setSelectedRankId(r.id)}
                         className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
                           isSelected
-                            ? 'bg-white text-black border-white'
-                            : 'bg-white/[0.02] text-white border-white/[0.07] hover:border-white/25'
+                            ? 'bg-accent text-on-accent border-accent'
+                            : 'bg-ink/[0.02] text-ink border-ink/[0.07] hover:border-ink/25'
                         }`}
                       >
                         <div className="min-w-0">
                           <div className="text-xs font-medium truncate">{r.name}</div>
                           <div
                             className={`text-[10px] font-mono mt-0.5 ${
-                              isSelected ? 'text-black/65' : 'text-neutral-500'
+                              isSelected ? 'text-on-accent/65' : 'text-muted'
                             }`}
                           >
                             Ранг {r.rank_order}
@@ -1046,8 +985,8 @@ export function AdminPanel({
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-mono shrink-0 ${
                             isSelected
-                              ? 'bg-black/10 text-black font-semibold'
-                              : 'bg-white/[0.05] text-neutral-400'
+                              ? 'bg-black/10 text-on-accent font-semibold'
+                              : 'bg-ink/[0.05] text-muted'
                           }`}
                         >
                           {count}/{allPermKeys.length}
@@ -1062,15 +1001,15 @@ export function AdminPanel({
                     onClick={() => setSelectedRankId('__unranked__')}
                     className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 mt-2 ${
                       isUnrankedSelected
-                        ? 'bg-white text-black border-white'
-                        : 'bg-white/[0.03] text-neutral-200 border-dashed border-white/20 hover:border-white/40'
+                        ? 'bg-accent text-on-accent border-accent'
+                        : 'bg-ink/[0.03] text-soft border-dashed border-ink/20 hover:border-ink/40'
                     }`}
                   >
                     <div className="min-w-0">
                       <div className="text-xs font-medium truncate">Без звания</div>
                       <div
                         className={`text-[10px] font-mono mt-0.5 ${
-                          isUnrankedSelected ? 'text-black/65' : 'text-neutral-500'
+                          isUnrankedSelected ? 'text-on-accent/65' : 'text-muted'
                         }`}
                       >
                         Права по умолчанию
@@ -1079,8 +1018,8 @@ export function AdminPanel({
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-mono shrink-0 ${
                         isUnrankedSelected
-                          ? 'bg-black/10 text-black font-semibold'
-                          : 'bg-white/[0.05] text-neutral-400'
+                          ? 'bg-black/10 text-on-accent font-semibold'
+                          : 'bg-ink/[0.05] text-muted'
                       }`}
                     >
                       {unrankedCount}/{allPermKeys.length}
@@ -1090,7 +1029,7 @@ export function AdminPanel({
               </div>
 
               <form onSubmit={handleCreateRank} className="panel p-4 space-y-3">
-                <h2 className="text-[10px] font-mono uppercase tracking-[0.16em] text-neutral-400">
+                <h2 className="text-[10px] font-mono uppercase tracking-[0.16em] text-muted">
                   Добавить звание
                 </h2>
                 <input
@@ -1131,10 +1070,10 @@ export function AdminPanel({
             <div className="lg:col-span-8">
               {isUnrankedSelected ? (
                 <div className="panel p-6 space-y-6">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/[0.08]">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-ink/[0.08]">
                     <div>
-                      <h3 className="text-base font-medium text-white">Игроки «Без звания»</h3>
-                      <p className="text-xs text-neutral-500 mt-0.5">
+                      <h3 className="text-base font-medium text-ink">Игроки «Без звания»</h3>
+                      <p className="text-xs text-muted mt-0.5">
                         Эти права применяются автоматически ко всем бойцам, которым ещё не назначено
                         основное звание.
                       </p>
@@ -1151,8 +1090,8 @@ export function AdminPanel({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs font-mono text-neutral-400">
-                      Активных прав: <span className="text-white">{activeCount}</span> /{' '}
+                    <div className="text-xs font-mono text-muted">
+                      Активных прав: <span className="text-ink">{activeCount}</span> /{' '}
                       {allPermKeys.length}
                     </div>
                     <div className="flex items-center gap-2">
@@ -1176,7 +1115,7 @@ export function AdminPanel({
                   <div className="space-y-5">
                     {permGroups.map((group) => (
                       <div key={group.title} className="space-y-2.5">
-                        <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-neutral-500">
+                        <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-muted">
                           {group.title}
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1194,28 +1133,28 @@ export function AdminPanel({
                                 }
                                 className={`text-left flex items-center justify-between gap-3 p-3.5 rounded-xl border transition-all cursor-pointer ${
                                   checked
-                                    ? 'bg-white/[0.06] border-white/25'
-                                    : 'bg-white/[0.015] border-white/[0.06] hover:border-white/15'
+                                    ? 'bg-ink/[0.06] border-ink/25'
+                                    : 'bg-ink/[0.015] border-ink/[0.06] hover:border-ink/15'
                                 }`}
                               >
                                 <div className="min-w-0">
-                                  <div className="text-xs font-medium text-white">
+                                  <div className="text-xs font-medium text-ink">
                                     {PERMISSION_LABELS[key].label}
                                   </div>
-                                  <div className="text-[11px] text-neutral-500 mt-0.5 leading-snug">
+                                  <div className="text-[11px] text-muted mt-0.5 leading-snug">
                                     {PERMISSION_LABELS[key].hint}
                                   </div>
                                 </div>
                                 <span
                                   className={`w-9 h-5 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
                                     checked
-                                      ? 'bg-white justify-end'
-                                      : 'bg-white/[0.1] justify-start'
+                                      ? 'bg-accent justify-end'
+                                      : 'bg-ink/[0.1] justify-start'
                                   }`}
                                 >
                                   <span
                                     className={`w-4 h-4 rounded-full transition-colors ${
-                                      checked ? 'bg-black' : 'bg-neutral-500'
+                                      checked ? 'bg-on-accent' : 'bg-neutral-500'
                                     }`}
                                   />
                                 </span>
@@ -1228,15 +1167,15 @@ export function AdminPanel({
                   </div>
                 </div>
               ) : !activeRank ? (
-                <div className="panel p-10 text-center text-xs font-mono text-neutral-500">
+                <div className="panel p-10 text-center text-xs font-mono text-muted">
                   Выберите или создайте звание слева.
                 </div>
               ) : (
                 <div className="panel p-6 space-y-6">
-                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-white/[0.08]">
+                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-ink/[0.08]">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
                       <div className="sm:col-span-2">
-                        <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500 mb-1">
+                        <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                           Название звания
                         </label>
                         <input
@@ -1249,7 +1188,7 @@ export function AdminPanel({
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500 mb-1">
+                        <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                           Уровень ранга
                         </label>
                         <input
@@ -1277,7 +1216,7 @@ export function AdminPanel({
                         type="button"
                         onClick={() => handleDeleteRank(activeRank)}
                         title="Удалить звание"
-                        className="btn-secondary p-2 text-neutral-400 hover:text-white cursor-pointer"
+                        className="btn-secondary p-2 text-muted hover:text-ink cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1286,8 +1225,8 @@ export function AdminPanel({
 
                   {/* Quick Bulk Controls */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs font-mono text-neutral-400">
-                      Активных прав: <span className="text-white">{activeCount}</span> /{' '}
+                    <div className="text-xs font-mono text-muted">
+                      Активных прав: <span className="text-ink">{activeCount}</span> /{' '}
                       {allPermKeys.length}
                     </div>
                     <div className="flex items-center gap-2">
@@ -1312,7 +1251,7 @@ export function AdminPanel({
                   <div className="space-y-5">
                     {permGroups.map((group) => (
                       <div key={group.title} className="space-y-2.5">
-                        <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-neutral-500">
+                        <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-muted">
                           {group.title}
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1325,28 +1264,28 @@ export function AdminPanel({
                                 onClick={() => toggleRankPermission(activeRank, key)}
                                 className={`text-left flex items-center justify-between gap-3 p-3.5 rounded-xl border transition-all cursor-pointer ${
                                   checked
-                                    ? 'bg-white/[0.06] border-white/25'
-                                    : 'bg-white/[0.015] border-white/[0.06] hover:border-white/15'
+                                    ? 'bg-ink/[0.06] border-ink/25'
+                                    : 'bg-ink/[0.015] border-ink/[0.06] hover:border-ink/15'
                                 }`}
                               >
                                 <div className="min-w-0">
-                                  <div className="text-xs font-medium text-white">
+                                  <div className="text-xs font-medium text-ink">
                                     {PERMISSION_LABELS[key].label}
                                   </div>
-                                  <div className="text-[11px] text-neutral-500 mt-0.5 leading-snug">
+                                  <div className="text-[11px] text-muted mt-0.5 leading-snug">
                                     {PERMISSION_LABELS[key].hint}
                                   </div>
                                 </div>
                                 <span
                                   className={`w-9 h-5 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
                                     checked
-                                      ? 'bg-white justify-end'
-                                      : 'bg-white/[0.1] justify-start'
+                                      ? 'bg-accent justify-end'
+                                      : 'bg-ink/[0.1] justify-start'
                                   }`}
                                 >
                                   <span
                                     className={`w-4 h-4 rounded-full transition-colors ${
-                                      checked ? 'bg-black' : 'bg-neutral-500'
+                                      checked ? 'bg-on-accent' : 'bg-neutral-500'
                                     }`}
                                   />
                                 </span>
@@ -1364,12 +1303,12 @@ export function AdminPanel({
 
           {/* Professions (visual-only roles, no permissions) */}
           <div className="panel p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-ink/[0.08]">
               <div>
-                <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-white">
+                <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-ink">
                   Профессии
                 </h2>
-                <p className="text-xs text-neutral-500 mt-0.5">
+                <p className="text-xs text-muted mt-0.5">
                   Визуальные профессии для личных дел и состава (без прав доступа).
                 </p>
               </div>
@@ -1404,7 +1343,7 @@ export function AdminPanel({
             </form>
 
             {professions.length === 0 ? (
-              <div className="text-xs font-mono text-neutral-500 py-4 text-center">
+              <div className="text-xs font-mono text-muted py-4 text-center">
                 Профессии пока не созданы.
               </div>
             ) : (
@@ -1412,12 +1351,12 @@ export function AdminPanel({
                 {professions.map((pr) => (
                   <div
                     key={pr.id}
-                    className="p-3.5 rounded-xl bg-white/[0.02] border border-white/[0.07] flex items-start justify-between gap-2"
+                    className="p-3.5 rounded-xl bg-ink/[0.02] border border-ink/[0.07] flex items-start justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-medium text-white truncate">{pr.name}</div>
+                      <div className="text-xs font-medium text-ink truncate">{pr.name}</div>
                       {pr.description && (
-                        <div className="text-[11px] text-neutral-500 mt-0.5 leading-snug">
+                        <div className="text-[11px] text-muted mt-0.5 leading-snug">
                           {pr.description}
                         </div>
                       )}
@@ -1426,7 +1365,7 @@ export function AdminPanel({
                       type="button"
                       onClick={() => handleDeleteProfession(pr)}
                       title="Удалить профессию"
-                      className="btn-secondary p-1.5 text-neutral-400 hover:text-white shrink-0 cursor-pointer"
+                      className="btn-secondary p-1.5 text-muted hover:text-ink shrink-0 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -1443,7 +1382,7 @@ export function AdminPanel({
       {tab === 'formations' && canFormations && (
         <div className="space-y-6">
           <form onSubmit={handleCreateFormation} className="panel p-6 space-y-3">
-            <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-neutral-400">
+            <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-muted">
               Новое воинское формирование
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -1466,7 +1405,7 @@ export function AdminPanel({
                   placeholder="Кол-во бойцов"
                   className="tactical-input w-full font-mono pr-20"
                 />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-neutral-500 pointer-events-none">
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-muted pointer-events-none">
                   бойцов
                 </span>
               </div>
@@ -1506,22 +1445,22 @@ export function AdminPanel({
                       <span className="mono-pill text-[10px]">
                         Состав: {memberCount} / {f.max_members} бойцов
                       </span>
-                      <div className="text-base font-medium text-white mt-2">{f.name}</div>
+                      <div className="text-base font-medium text-ink mt-2">{f.name}</div>
                       {f.description && (
-                        <p className="text-xs text-neutral-400 mt-1">{f.description}</p>
+                        <p className="text-xs text-muted mt-1">{f.description}</p>
                       )}
                     </div>
                     <button
                       type="button"
                       onClick={() => handleDeleteFormation(f)}
-                      className="btn-secondary p-2 text-neutral-400 hover:text-white cursor-pointer"
+                      className="btn-secondary p-2 text-muted hover:text-ink cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
 
-                  <div className="pt-2.5 border-t border-white/[0.07]">
-                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500 mb-1.5">
+                  <div className="pt-2.5 border-t border-ink/[0.07]">
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1.5">
                       Глава формирования
                     </label>
                     <PlayerPicker
@@ -1544,12 +1483,12 @@ export function AdminPanel({
         <div className="space-y-4">
           {layers.map((layer) => (
             <div key={layer.id} className="panel p-6 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-ink/[0.08] pb-3">
                 <div>
-                  <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">
                     {layer.dimension}
                   </span>
-                  <h3 className="text-base font-medium text-white">{layer.display_name}</h3>
+                  <h3 className="text-base font-medium text-ink">{layer.display_name}</h3>
                 </div>
                 <button
                   type="button"
@@ -1585,7 +1524,7 @@ export function AdminPanel({
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
-                  <label className="block text-[10px] font-mono uppercase text-neutral-500 mb-1">
+                  <label className="block text-[10px] font-mono uppercase text-muted mb-1">
                     Min X
                   </label>
                   <input
@@ -1598,7 +1537,7 @@ export function AdminPanel({
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-mono uppercase text-neutral-500 mb-1">
+                  <label className="block text-[10px] font-mono uppercase text-muted mb-1">
                     Max X
                   </label>
                   <input
@@ -1611,7 +1550,7 @@ export function AdminPanel({
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-mono uppercase text-neutral-500 mb-1">
+                  <label className="block text-[10px] font-mono uppercase text-muted mb-1">
                     Min Z
                   </label>
                   <input
@@ -1624,7 +1563,7 @@ export function AdminPanel({
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-mono uppercase text-neutral-500 mb-1">
+                  <label className="block text-[10px] font-mono uppercase text-muted mb-1">
                     Max Z
                   </label>
                   <input
@@ -1647,10 +1586,10 @@ export function AdminPanel({
           <div className="panel p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-white">
+                <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-ink">
                   Заявки на доступ через Discord
                 </h2>
-                <p className="text-xs text-neutral-500 mt-1">
+                <p className="text-xs text-muted mt-1">
                   Новые игроки после входа через Discord попадают сюда до одобрения командованием.
                 </p>
               </div>
@@ -1666,7 +1605,7 @@ export function AdminPanel({
             </div>
 
             {accessRequests.filter((r) => r.status === 'pending').length === 0 ? (
-              <div className="p-8 rounded-xl bg-white/[0.02] border border-white/[0.07] text-center text-xs font-mono text-neutral-500">
+              <div className="p-8 rounded-xl bg-ink/[0.02] border border-ink/[0.07] text-center text-xs font-mono text-muted">
                 Ожидающих заявок пока нет.
               </div>
             ) : (
@@ -1680,30 +1619,30 @@ export function AdminPanel({
                     return (
                       <div
                         key={reqItem.id}
-                        className="p-4 rounded-xl bg-white/[0.025] border border-white/[0.1] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                        className="p-4 rounded-xl bg-ink/[0.025] border border-ink/[0.1] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                       >
                         <div className="flex items-start gap-3 min-w-0">
                           {reqItem.discord_avatar && (
                             <img
                               src={reqItem.discord_avatar}
                               alt={reqItem.discord_username}
-                              className="w-9 h-9 rounded-full border border-white/15 shrink-0"
+                              className="w-9 h-9 rounded-full border border-ink/15 shrink-0"
                             />
                           )}
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-medium text-white">
+                              <span className="text-sm font-medium text-ink">
                                 {reqItem.minecraft_nick}
                               </span>
                               {reqItem.callsign && (
                                 <span className="mono-pill text-[10px]">{reqItem.callsign}</span>
                               )}
-                              <span className="text-xs font-mono text-neutral-400">
+                              <span className="text-xs font-mono text-muted">
                                 Discord: {reqItem.discord_username || reqItem.discord_id || '—'}
                               </span>
                             </div>
                             {reqItem.comment && (
-                              <p className="text-xs text-neutral-400">{reqItem.comment}</p>
+                              <p className="text-xs text-muted">{reqItem.comment}</p>
                             )}
                           </div>
                         </div>
@@ -1765,7 +1704,7 @@ export function AdminPanel({
 
           {accessRequests.filter((r) => r.status !== 'pending').length > 0 && (
             <div className="panel p-6 space-y-3">
-              <h3 className="text-[10px] font-mono uppercase tracking-[0.16em] text-neutral-500">
+              <h3 className="text-[10px] font-mono uppercase tracking-[0.16em] text-muted">
                 История рассмотренных заявок
               </h3>
               <div className="space-y-2">
@@ -1775,22 +1714,22 @@ export function AdminPanel({
                   .map((r) => (
                     <div
                       key={r.id}
-                      className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs"
+                      className="p-3 rounded-xl bg-ink/[0.02] border border-ink/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="text-white font-medium">{r.minecraft_nick}</span>
-                        <span className="font-mono text-neutral-500">
+                        <span className="text-ink font-medium">{r.minecraft_nick}</span>
+                        <span className="font-mono text-muted">
                           ({r.discord_username || r.discord_id || 'Discord'})
                         </span>
                         {r.review_comment && (
-                          <span className="text-neutral-400">— {r.review_comment}</span>
+                          <span className="text-muted">— {r.review_comment}</span>
                         )}
                       </div>
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono ${
                           r.status === 'approved'
-                            ? 'bg-white text-black font-semibold'
-                            : 'bg-white/[0.05] text-neutral-500 border border-white/10'
+                            ? 'bg-accent text-on-accent font-semibold'
+                            : 'bg-ink/[0.05] text-muted border border-ink/10'
                         }`}
                       >
                         {r.status === 'approved' ? 'Одобрена' : 'Отклонена'}
@@ -1807,10 +1746,10 @@ export function AdminPanel({
       {tab === 'discord' && canDiscord && (
         <form onSubmit={handleSaveDiscordSettings} className="panel p-6 space-y-5 max-w-2xl">
           <div className="space-y-1">
-            <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-white">
+            <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-ink">
               Уведомления и упоминания в Discord
             </h2>
-            <p className="text-xs text-neutral-400 leading-relaxed">
+            <p className="text-xs text-muted leading-relaxed">
               Сайт автоматически отправляет уведомления и пингует бойцов или командование при
               заявках на доступ, технику, гранты, повышениях, наградах и выговорах.
             </p>
@@ -1818,7 +1757,7 @@ export function AdminPanel({
 
           <div className="space-y-4">
             <div>
-              <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1.5">
+              <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1.5">
                 Discord Webhook URL
               </label>
               <input
@@ -1831,7 +1770,7 @@ export function AdminPanel({
             </div>
 
             <div>
-              <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1.5">
+              <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1.5">
                 ID роли командования для пинга
               </label>
               <input
@@ -1848,21 +1787,21 @@ export function AdminPanel({
               onClick={() => setDiscordEnabled((v) => !v)}
               className={`w-full text-left flex items-center justify-between gap-3 p-3 rounded-xl border transition-colors cursor-pointer ${
                 discordEnabled
-                  ? 'bg-white/[0.06] border-white/25'
-                  : 'bg-white/[0.02] border-white/[0.08]'
+                  ? 'bg-ink/[0.06] border-ink/25'
+                  : 'bg-ink/[0.02] border-ink/[0.08]'
               }`}
             >
               <div>
-                <div className="text-xs font-medium text-white">Уведомления включены</div>
-                <div className="text-[11px] text-neutral-500">
+                <div className="text-xs font-medium text-ink">Уведомления включены</div>
+                <div className="text-[11px] text-muted">
                   Отправка событий в указанный канал Discord
                 </div>
               </div>
               <span
                 className={`w-5 h-5 rounded-md border flex items-center justify-center ${
                   discordEnabled
-                    ? 'bg-white border-white text-black'
-                    : 'bg-white/[0.04] border-white/25 text-transparent'
+                    ? 'bg-accent border-accent text-on-accent'
+                    : 'bg-ink/[0.04] border-ink/25 text-transparent'
                 }`}
               >
                 <Check className="w-3.5 h-3.5 stroke-[3]" />
@@ -1870,7 +1809,7 @@ export function AdminPanel({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-white/[0.08]">
+          <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-ink/[0.08]">
             <button
               type="submit"
               disabled={savingDiscord}

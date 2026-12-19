@@ -14,6 +14,7 @@ import {
   Upload,
   Eye,
   FilePlus2,
+  SearchX,
   Check,
   XCircle,
   ChevronLeft,
@@ -253,7 +254,7 @@ export function TransportRegistry({
       if (statusFilter !== 'all' && v.status !== statusFilter) return false;
       if (q) {
         const hay =
-          `${v.hull_number} ${v.name} ${v.role_bz} ${v.trial_notes} ${v.notes} ${v.assigned_profile?.minecraft_nick ?? ''} ${v.crew_formation?.name ?? ''}`.toLowerCase();
+          `${v.hull_number} ${v.name} ${v.role_bz ?? ''} ${v.trial_notes ?? ''} ${v.notes ?? ''} ${v.engineer?.minecraft_nick ?? ''} ${v.assigned_profile?.minecraft_nick ?? ''} ${v.crew_formation?.name ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -615,14 +616,14 @@ export function TransportRegistry({
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1.5">
-          <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-neutral-500">
-            Учёт вооружения и регистрация техники
+          <div className="eyebrow">
+            Техника и экипажи
           </div>
-          <h1 className="text-3xl sm:text-4xl font-medium tracking-[-0.03em] text-white">
+          <h1 className="text-3xl sm:text-4xl font-medium tracking-[-0.03em] text-ink">
             Реестр транспорта
           </h1>
-          <p className="text-xs text-neutral-400">
-            Регистрации подлежит только уже построенный транспорт, ожидающий постановки на учёт.
+          <p className="text-xs text-muted">
+            Подавайте заявку после завершения постройки.
           </p>
         </div>
 
@@ -648,18 +649,18 @@ export function TransportRegistry({
       </div>
 
       {notice && (
-        <div className="p-3.5 rounded-xl bg-white/[0.06] border border-white/20 text-xs font-mono text-white">
+        <div className="p-3.5 rounded-xl bg-ink/[0.06] border border-ink/20 text-xs font-mono text-ink">
           {notice}
         </div>
       )}
 
       {/* Registry / Museum / Applications Switcher */}
-      <div className="inline-flex flex-wrap gap-1 p-1 rounded-full bg-white/[0.04] border border-white/[0.08]">
+      <div className="inline-flex flex-wrap gap-1 p-1 rounded-xl bg-ink/[0.04] border border-ink/[0.08]">
         <button
           type="button"
           onClick={() => setViewTab('registry')}
           className={`px-4 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-            viewTab === 'registry' ? 'bg-white text-black' : 'text-neutral-400 hover:text-white'
+            viewTab === 'registry' ? 'bg-accent text-on-accent' : 'text-muted hover:text-ink'
           }`}
         >
           Реестр ({registryVehicles.length})
@@ -668,7 +669,7 @@ export function TransportRegistry({
           type="button"
           onClick={() => setViewTab('museum')}
           className={`px-4 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-            viewTab === 'museum' ? 'bg-white text-black' : 'text-neutral-400 hover:text-white'
+            viewTab === 'museum' ? 'bg-accent text-on-accent' : 'text-muted hover:text-ink'
           }`}
         >
           Музей ({museumVehicles.length})
@@ -678,8 +679,8 @@ export function TransportRegistry({
           onClick={() => setViewTab('applications')}
           className={`px-4 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
             viewTab === 'applications'
-              ? 'bg-white text-black'
-              : 'text-neutral-400 hover:text-white'
+              ? 'bg-accent text-on-accent'
+              : 'text-muted hover:text-ink'
           }`}
         >
           <span>Заявки</span>
@@ -687,8 +688,8 @@ export function TransportRegistry({
             <span
               className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
                 viewTab === 'applications'
-                  ? 'bg-black text-white'
-                  : 'bg-white text-black font-semibold'
+                  ? 'bg-base text-ink'
+                  : 'bg-accent text-on-accent font-semibold'
               }`}
             >
               {pendingCount}
@@ -700,18 +701,19 @@ export function TransportRegistry({
       {viewTab === 'registry' || viewTab === 'museum' ? (
         <>
           {viewTab === 'museum' && (
-            <div className="p-3.5 rounded-xl bg-white/[0.025] border border-white/[0.08] text-xs text-neutral-400">
+            <div className="p-3.5 rounded-xl bg-ink/[0.025] border border-ink/[0.08] text-xs text-muted">
               Музей техники КНР — существующие проекты и образцы, которые ещё не построены в мире.
             </div>
           )}
           {/* Filters */}
           <div className="panel p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="relative">
-              <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                aria-label="Поиск техники"
                 placeholder="Борт, модель, экипаж, задача..."
                 className="tactical-input w-full pl-9"
               />
@@ -744,8 +746,15 @@ export function TransportRegistry({
 
           {/* Cards Grid */}
           {filtered.length === 0 ? (
-            <div className="panel p-14 text-center text-xs font-mono text-neutral-500">
-              Техника по заданным фильтрам не найдена.
+            <div className="panel empty-state">
+              <SearchX />
+              <p>Техника не найдена</p>
+              {(search || typeFilter !== 'all' || statusFilter !== 'all') && (
+                <button type="button" className="text-accent hover:underline"
+                  onClick={() => { setSearch(''); setTypeFilter('all'); setStatusFilter('all'); }}>
+                  Сбросить фильтры
+                </button>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -761,9 +770,9 @@ export function TransportRegistry({
                 return (
                   <div
                     key={v.id}
-                    className="panel overflow-hidden flex flex-col hover:border-white/20 transition-colors"
+                    className="panel overflow-hidden flex flex-col hover:border-ink/20 transition-colors"
                   >
-                    <div className="h-52 bg-[#08080a] border-b border-white/[0.08] relative flex items-center justify-center overflow-hidden mono-hatch-subtle w-full group">
+                    <div className="h-52 bg-base border-b border-ink/[0.08] relative flex items-center justify-center overflow-hidden mono-hatch-subtle w-full group">
                       <button
                         type="button"
                         onClick={() => openVehicleDetails(v)}
@@ -776,8 +785,8 @@ export function TransportRegistry({
                             className="max-w-full max-h-full w-auto h-auto object-contain rounded-md transition-transform duration-300 group-hover:scale-[1.02]"
                           />
                         ) : (
-                          <div className="flex flex-col items-center text-neutral-500">
-                            <VehicleTypeIcon type={v.type} className="w-10 h-10 mb-1.5" />
+                          <div className="vehicle-silhouette">
+                            <VehicleTypeIcon type={v.type} className="w-16 h-16 text-accent" />
                             <span className="font-mono text-[10px] uppercase tracking-[0.16em]">
                               {tp.code} • Нет снимка
                             </span>
@@ -796,7 +805,7 @@ export function TransportRegistry({
                                 [v.id]: (curIdx - 1 + photos.length) % photos.length,
                               }));
                             }}
-                            className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/75 border border-white/15 text-white flex items-center justify-center hover:bg-white hover:text-black transition-colors cursor-pointer"
+                            className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/75 border border-white/15 text-white flex items-center justify-center hover:bg-accent hover:text-on-accent transition-colors cursor-pointer"
                             aria-label="Предыдущее фото"
                           >
                             <ChevronLeft className="w-4 h-4" />
@@ -810,12 +819,12 @@ export function TransportRegistry({
                                 [v.id]: (curIdx + 1) % photos.length,
                               }));
                             }}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/75 border border-white/15 text-white flex items-center justify-center hover:bg-white hover:text-black transition-colors cursor-pointer"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/75 border border-white/15 text-white flex items-center justify-center hover:bg-accent hover:text-on-accent transition-colors cursor-pointer"
                             aria-label="Следующее фото"
                           >
                             <ChevronRight className="w-4 h-4" />
                           </button>
-                          <span className="absolute bottom-2.5 right-3 px-2 py-0.5 rounded-full bg-black/80 border border-white/15 font-mono text-[10px] text-neutral-200">
+                          <span className="absolute bottom-2.5 right-3 px-2 py-0.5 rounded-full bg-black/80 border border-white/15 font-mono text-[10px] text-white">
                             {curIdx + 1} / {photos.length}
                           </span>
                         </>
@@ -828,10 +837,10 @@ export function TransportRegistry({
                       <span
                         className={`absolute top-3 right-3 px-2.5 py-0.5 rounded-full font-mono text-[10px] backdrop-blur-xs pointer-events-none ${
                           isOperational
-                            ? 'bg-white text-black font-semibold'
+                            ? 'bg-good text-base font-semibold'
                             : isDefect
-                            ? 'bg-black/90 text-white border border-white/40'
-                            : 'bg-black/75 text-neutral-300 border border-white/15'
+                            ? 'bg-bad text-base font-semibold'
+                            : 'bg-black/75 text-white border border-white/15'
                         }`}
                       >
                         {st.label}
@@ -840,27 +849,27 @@ export function TransportRegistry({
 
                     <div className="p-5 flex-1 flex flex-col space-y-3.5">
                       <div>
-                        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500">
+                        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-muted">
                           {tp.code} {v.role_bz ? `• ${v.role_bz}` : ''}
                         </div>
                         <button
                           type="button"
                           onClick={() => openVehicleDetails(v)}
-                          className="text-left text-base font-medium text-white hover:text-neutral-200 mt-1 tracking-[-0.01em] cursor-pointer"
+                          className="text-left text-base font-medium text-ink hover:text-soft mt-1 tracking-[-0.01em] cursor-pointer"
                         >
                           {v.name}
                         </button>
                       </div>
 
                       {v.type === 'ground' && hasAnyGroundTrials(v.ground_trials) && v.ground_trials && (
-                        <div className="p-2.5 rounded-xl bg-white/[0.025] border border-white/[0.08] space-y-1.5">
+                        <div className="p-2.5 rounded-xl bg-ink/[0.025] border border-ink/[0.08] space-y-1.5">
                           <div className="flex items-center justify-between gap-2 text-[9px] font-mono uppercase tracking-[0.14em]">
-                            <span className="text-neutral-400">Испытания</span>
+                            <span className="text-muted">Испытания</span>
                             <span
                               className={
                                 v.ground_trials.has_solid_fuel && v.ground_trials.has_manual_fcs
-                                  ? 'text-white font-semibold'
-                                  : 'text-neutral-500'
+                                  ? 'text-ink font-semibold'
+                                  : 'text-muted'
                               }
                             >
                               {v.ground_trials.has_solid_fuel && v.ground_trials.has_manual_fcs
@@ -868,7 +877,7 @@ export function TransportRegistry({
                                 : '! Неполные агрегаты'}
                             </span>
                           </div>
-                          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-mono text-neutral-300">
+                          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-mono text-soft">
                             {v.ground_trials.highway_speed && (
                               <span>Шоссе: {v.ground_trials.highway_speed}</span>
                             )}
@@ -883,12 +892,12 @@ export function TransportRegistry({
                       )}
 
                       {v.type === 'air' && hasAnyAirTrials(v.air_trials) && v.air_trials && (
-                        <div className="p-2.5 rounded-xl bg-white/[0.025] border border-white/[0.08] space-y-1.5">
+                        <div className="p-2.5 rounded-xl bg-ink/[0.025] border border-ink/[0.08] space-y-1.5">
                           <div className="flex items-center justify-between gap-2 text-[9px] font-mono uppercase tracking-[0.14em]">
-                            <span className="text-neutral-400">Лётные испытания</span>
-                            <span className="text-white font-semibold">Протокол заполнен</span>
+                            <span className="text-muted">Лётные испытания</span>
+                            <span className="text-ink font-semibold">Протокол заполнен</span>
                           </div>
-                          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-mono text-neutral-300">
+                          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-mono text-soft">
                             {v.air_trials.max_frontal_speed && (
                               <span>Скорость: {v.air_trials.max_frontal_speed}</span>
                             )}
@@ -903,8 +912,8 @@ export function TransportRegistry({
                       )}
 
                       {v.trial_notes && (
-                        <div className="p-3 rounded-xl text-xs leading-relaxed border bg-white/[0.02] border-white/[0.08] text-neutral-300 line-clamp-3">
-                          <div className="font-mono text-[9px] uppercase tracking-[0.16em] text-neutral-500 mb-1">
+                        <div className="p-3 rounded-xl text-xs leading-relaxed border bg-ink/[0.02] border-ink/[0.08] text-soft line-clamp-3">
+                          <div className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted mb-1">
                             Описание
                           </div>
                           {v.trial_notes}
@@ -912,19 +921,19 @@ export function TransportRegistry({
                       )}
 
                       {v.notes && (
-                        <div className="p-3 rounded-xl text-xs leading-relaxed border bg-white/[0.015] border-white/[0.06] text-neutral-400 line-clamp-2">
-                          <div className="font-mono text-[9px] uppercase tracking-[0.16em] text-neutral-500 mb-1">
+                        <div className="p-3 rounded-xl text-xs leading-relaxed border bg-ink/[0.015] border-ink/[0.06] text-muted line-clamp-2">
+                          <div className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted mb-1">
                             Заметки
                           </div>
                           {v.notes}
                         </div>
                       )}
 
-                      <div className="mt-auto pt-3.5 border-t border-white/[0.07] flex items-center justify-between gap-2">
+                      <div className="mt-auto pt-3.5 border-t border-ink/[0.07] flex items-center justify-between gap-2">
                         <button
                           type="button"
                           onClick={() => openVehicleDetails(v)}
-                          className="inline-flex items-center gap-1.5 text-xs font-mono text-neutral-300 hover:text-white transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 text-xs font-mono text-soft hover:text-ink transition-colors cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" /> Подробнее
                         </button>
@@ -933,7 +942,7 @@ export function TransportRegistry({
                           {v.home_marker && (
                             <Link
                               href={`/map?marker=${v.home_marker.id}`}
-                              className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-white hover:text-black text-neutral-300 transition-colors"
+                              className="p-1.5 rounded-lg bg-ink/[0.05] hover:bg-accent hover:text-on-accent text-soft transition-colors"
                               title={`База: ${v.home_marker.title}`}
                             >
                               <MapPin className="w-3.5 h-3.5" />
@@ -944,7 +953,7 @@ export function TransportRegistry({
                               <button
                                 type="button"
                                 onClick={() => openEditModal(v)}
-                                className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-white hover:text-black text-neutral-300 transition-colors cursor-pointer"
+                                className="p-1.5 rounded-lg bg-ink/[0.05] hover:bg-accent hover:text-on-accent text-soft transition-colors cursor-pointer"
                                 title="Редактировать"
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
@@ -952,7 +961,7 @@ export function TransportRegistry({
                               <button
                                 type="button"
                                 onClick={() => setDeleteTarget(v)}
-                                className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-white hover:text-black text-neutral-400 transition-colors cursor-pointer"
+                                className="p-1.5 rounded-lg bg-ink/[0.05] hover:bg-accent hover:text-on-accent text-muted transition-colors cursor-pointer"
                                 title="Удалить"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -973,7 +982,7 @@ export function TransportRegistry({
         <div className="space-y-4">
           {pendingApplications.length === 0 ? (
             <div className="panel p-14 text-center space-y-3">
-              <div className="text-xs font-mono text-neutral-500">
+              <div className="text-xs font-mono text-muted">
                 Ожидающих заявок на регистрацию транспорта нет.
               </div>
               <button
@@ -995,21 +1004,21 @@ export function TransportRegistry({
                   <div key={app.id} className="panel p-5 space-y-4 flex flex-col">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="w-10 h-10 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-white shrink-0">
+                        <span className="w-10 h-10 rounded-xl bg-ink/[0.05] border border-ink/10 flex items-center justify-center text-ink shrink-0">
                           <VehicleTypeIcon type={app.type} className="w-5 h-5" />
                         </span>
                         <div className="min-w-0">
-                          <div className="text-xs font-mono text-neutral-400 flex items-center gap-1.5">
+                          <div className="text-xs font-mono text-muted flex items-center gap-1.5">
                             <span>
                               {app.hull_number} · {tp.label}
                             </span>
                             {app.is_museum && (
-                              <span className="px-1.5 py-0.5 rounded bg-white/10 text-white text-[9px] uppercase">
+                              <span className="px-1.5 py-0.5 rounded bg-ink/10 text-ink text-[9px] uppercase">
                                 Музей
                               </span>
                             )}
                           </div>
-                          <div className="text-base font-medium text-white truncate">
+                          <div className="text-base font-medium text-ink truncate">
                             {app.name}
                           </div>
                         </div>
@@ -1018,10 +1027,10 @@ export function TransportRegistry({
                       <span
                         className={`px-2.5 py-0.5 rounded-full font-mono text-[10px] shrink-0 ${
                           isPending
-                            ? 'bg-white text-black font-semibold'
+                            ? 'bg-accent text-on-accent font-semibold'
                             : isApproved
-                            ? 'bg-white/[0.1] text-white border border-white/25'
-                            : 'bg-white/[0.04] text-neutral-500 border border-white/10'
+                            ? 'bg-ink/[0.1] text-ink border border-ink/25'
+                            : 'bg-ink/[0.04] text-muted border border-ink/10'
                         }`}
                       >
                         {isPending
@@ -1042,7 +1051,7 @@ export function TransportRegistry({
                               key={idx}
                               type="button"
                               onClick={() => setLightboxUrl(src)}
-                              className="h-36 rounded-xl bg-[#08080a] border border-white/10 p-1.5 flex items-center justify-center overflow-hidden cursor-pointer hover:border-white/30"
+                              className="h-36 rounded-xl bg-base border border-ink/10 p-1.5 flex items-center justify-center overflow-hidden cursor-pointer hover:border-ink/30"
                             >
                               <img
                                 src={src}
@@ -1057,21 +1066,21 @@ export function TransportRegistry({
 
                     <div className="space-y-2 text-xs">
                       {app.role_bz && (
-                        <div className="font-mono text-neutral-400">
-                          Профиль БЗ: <span className="text-neutral-200">{app.role_bz}</span>
+                        <div className="font-mono text-muted">
+                          Профиль БЗ: <span className="text-soft">{app.role_bz}</span>
                         </div>
                       )}
                       {app.description && (
-                        <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.08] text-neutral-300">
-                          <div className="text-[9px] font-mono uppercase text-neutral-500 mb-1">
+                        <div className="p-3 rounded-xl bg-ink/[0.02] border border-ink/[0.08] text-soft">
+                          <div className="text-[9px] font-mono uppercase text-muted mb-1">
                             Описание
                           </div>
                           {app.description}
                         </div>
                       )}
                       {app.notes && (
-                        <div className="p-3 rounded-xl bg-white/[0.015] border border-white/[0.06] text-neutral-400">
-                          <div className="text-[9px] font-mono uppercase text-neutral-500 mb-1">
+                        <div className="p-3 rounded-xl bg-ink/[0.015] border border-ink/[0.06] text-muted">
+                          <div className="text-[9px] font-mono uppercase text-muted mb-1">
                             Заметки
                           </div>
                           {app.notes}
@@ -1084,14 +1093,14 @@ export function TransportRegistry({
                         <AirTrialsDetails trials={app.air_trials} compact />
                       )}
                       {app.review_comment && !isPending && (
-                        <div className="text-[11px] font-mono text-neutral-400">
+                        <div className="text-[11px] font-mono text-muted">
                           Решение ({app.reviewer?.minecraft_nick ?? 'ОГ'}): {app.review_comment}
                         </div>
                       )}
                     </div>
 
-                    <div className="mt-auto pt-3 border-t border-white/[0.07] flex items-center justify-between gap-2">
-                      <div className="text-[11px] font-mono text-neutral-500">
+                    <div className="mt-auto pt-3 border-t border-ink/[0.07] flex items-center justify-between gap-2">
+                      <div className="text-[11px] font-mono text-muted">
                         Подал: {app.submitter?.minecraft_nick ?? 'Боец'} •{' '}
                         {new Date(app.created_at).toLocaleDateString('ru-RU')}
                       </div>
@@ -1137,7 +1146,7 @@ export function TransportRegistry({
             }}
           >
             <div className="panel-elevated w-full max-w-3xl overflow-hidden my-6">
-              <div className="bg-[#08080a] border-b border-white/[0.08] relative">
+              <div className="bg-base border-b border-ink/[0.08] relative">
                 <div className="h-72 sm:h-80 flex items-center justify-center p-3 mono-hatch-subtle relative">
                   {activePhoto ? (
                     <img
@@ -1149,7 +1158,7 @@ export function TransportRegistry({
                   ) : (
                     <VehicleTypeIcon
                       type={viewingVehicle.type}
-                      className="w-14 h-14 text-neutral-600"
+                      className="w-14 h-14 text-muted"
                     />
                   )}
 
@@ -1162,7 +1171,7 @@ export function TransportRegistry({
                             (safeIdx - 1 + detailPhotos.length) % detailPhotos.length
                           )
                         }
-                        className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/80 border border-white/15 text-white flex items-center justify-center hover:bg-white hover:text-black transition-colors cursor-pointer"
+                        className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/80 border border-white/15 text-white flex items-center justify-center hover:bg-accent hover:text-on-accent transition-colors cursor-pointer"
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </button>
@@ -1171,7 +1180,7 @@ export function TransportRegistry({
                         onClick={() =>
                           setDetailPhotoIdx((safeIdx + 1) % detailPhotos.length)
                         }
-                        className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/80 border border-white/15 text-white flex items-center justify-center hover:bg-white hover:text-black transition-colors cursor-pointer"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/80 border border-white/15 text-white flex items-center justify-center hover:bg-accent hover:text-on-accent transition-colors cursor-pointer"
                       >
                         <ChevronRight className="w-4 h-4" />
                       </button>
@@ -1181,7 +1190,7 @@ export function TransportRegistry({
                   <button
                     type="button"
                     onClick={() => setViewingVehicle(null)}
-                    className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/80 border border-white/15 text-white flex items-center justify-center hover:bg-white hover:text-black transition-colors cursor-pointer"
+                    className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/80 border border-white/15 text-white flex items-center justify-center hover:bg-accent hover:text-on-accent transition-colors cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -1191,16 +1200,16 @@ export function TransportRegistry({
                 </div>
 
                 {detailPhotos.length > 1 && (
-                  <div className="px-4 py-2.5 border-t border-white/[0.06] flex items-center gap-2 overflow-x-auto bg-[#0b0b0d]">
+                  <div className="px-4 py-2.5 border-t border-ink/[0.06] flex items-center gap-2 overflow-x-auto bg-surface">
                     {detailPhotos.map((src, idx) => (
                       <button
                         key={idx}
                         type="button"
                         onClick={() => setDetailPhotoIdx(idx)}
-                        className={`h-12 w-16 rounded-lg bg-[#08080a] p-0.5 flex items-center justify-center shrink-0 border transition-colors cursor-pointer ${
+                        className={`h-12 w-16 rounded-lg bg-base p-0.5 flex items-center justify-center shrink-0 border transition-colors cursor-pointer ${
                           idx === safeIdx
-                            ? 'border-white'
-                            : 'border-white/10 opacity-60 hover:opacity-100'
+                            ? 'border-accent'
+                            : 'border-ink/10 opacity-60 hover:opacity-100'
                         }`}
                       >
                         <img
@@ -1217,55 +1226,55 @@ export function TransportRegistry({
               <div className="p-6 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <div className="text-xs font-mono text-neutral-400">
+                    <div className="text-xs font-mono text-muted">
                       {VEHICLE_TYPE_META[viewingVehicle.type]?.label}
                       {viewingVehicle.role_bz ? ` · ${viewingVehicle.role_bz}` : ''}
                     </div>
-                    <h2 className="text-2xl font-medium text-white mt-0.5">
+                    <h2 className="text-2xl font-medium text-ink mt-0.5">
                       {viewingVehicle.name}
                     </h2>
                   </div>
-                  <span className="mono-pill text-white">
+                  <span className="mono-pill text-ink">
                     {VEHICLE_STATUS_META[viewingVehicle.status]?.label}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
-                  <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.07]">
-                    <div className="text-[10px] text-neutral-500 uppercase">Формирование</div>
-                    <div className="text-white mt-1">
+                  <div className="p-3 rounded-xl bg-ink/[0.02] border border-ink/[0.07]">
+                    <div className="text-[10px] text-muted uppercase">Формирование</div>
+                    <div className="text-ink mt-1">
                       {viewingVehicle.crew_formation?.name || 'Не назначено'}
                     </div>
                   </div>
-                  <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.07]">
-                    <div className="text-[10px] text-neutral-500 uppercase">Ответственный</div>
-                    <div className="text-white mt-1">
+                  <div className="p-3 rounded-xl bg-ink/[0.02] border border-ink/[0.07]">
+                    <div className="text-[10px] text-muted uppercase">Ответственный</div>
+                    <div className="text-ink mt-1">
                       {viewingVehicle.assigned_profile?.minecraft_nick || 'Не назначен'}
                     </div>
                   </div>
-                  <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.07]">
-                    <div className="text-[10px] text-neutral-500 uppercase">Инженер</div>
-                    <div className="text-white mt-1">
+                  <div className="p-3 rounded-xl bg-ink/[0.02] border border-ink/[0.07]">
+                    <div className="text-[10px] text-muted uppercase">Инженер</div>
+                    <div className="text-ink mt-1">
                       {viewingVehicle.engineer?.minecraft_nick || 'Не указан'}
                     </div>
                   </div>
                 </div>
 
                 <div className="space-y-3">
-                  <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.08]">
-                    <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500 mb-1.5">
+                  <div className="p-4 rounded-xl bg-ink/[0.02] border border-ink/[0.08]">
+                    <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1.5">
                       Описание
                     </div>
-                    <p className="text-sm text-neutral-200 whitespace-pre-wrap leading-relaxed">
+                    <p className="text-sm text-soft whitespace-pre-wrap leading-relaxed">
                       {viewingVehicle.trial_notes || 'Описание не заполнено.'}
                     </p>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.08]">
-                    <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500 mb-1.5">
+                  <div className="p-4 rounded-xl bg-ink/[0.02] border border-ink/[0.08]">
+                    <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1.5">
                       Заметки
                     </div>
-                    <p className="text-sm text-neutral-300 whitespace-pre-wrap leading-relaxed">
+                    <p className="text-sm text-soft whitespace-pre-wrap leading-relaxed">
                       {viewingVehicle.notes || 'Заметок пока нет.'}
                     </p>
                   </div>
@@ -1278,7 +1287,7 @@ export function TransportRegistry({
                   )}
                 </div>
 
-                <div className="flex items-center justify-between pt-3 border-t border-white/[0.08]">
+                <div className="flex items-center justify-between pt-3 border-t border-ink/[0.08]">
                   {viewingVehicle.home_marker ? (
                     <Link
                       href={`/map?marker=${viewingVehicle.home_marker.id}`}
@@ -1288,7 +1297,7 @@ export function TransportRegistry({
                       База: {viewingVehicle.home_marker.title}
                     </Link>
                   ) : (
-                    <span className="text-xs font-mono text-neutral-500">База не привязана</span>
+                    <span className="text-xs font-mono text-muted">База не привязана</span>
                   )}
 
                   <button
@@ -1319,8 +1328,8 @@ export function TransportRegistry({
               type === 'ground' || type === 'air' ? 'max-w-6xl' : 'max-w-3xl'
             }`}
           >
-            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
-              <h2 className="text-xs font-mono uppercase tracking-[0.16em] text-white">
+            <div className="flex items-center justify-between border-b border-ink/[0.08] pb-3.5">
+              <h2 className="text-xs font-mono uppercase tracking-[0.16em] text-ink">
                 {editorMode === 'application'
                   ? 'Заявка на регистрацию техники'
                   : editingId
@@ -1330,31 +1339,31 @@ export function TransportRegistry({
               <button
                 type="button"
                 onClick={() => setEditorMode(null)}
-                className="text-neutral-400 hover:text-white cursor-pointer"
+                className="text-muted hover:text-ink cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {error && (
-              <div className="p-3 rounded-lg bg-white/[0.06] border border-white/20 text-xs text-white">
+              <div className="p-3 rounded-lg bg-ink/[0.06] border border-ink/20 text-xs text-ink">
                 {error}
               </div>
             )}
 
             {editorMode === 'application' && !isMuseum && (
-              <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.1] text-xs text-neutral-300">
+              <div className="p-3 rounded-xl bg-ink/[0.03] border border-ink/[0.1] text-xs text-soft">
                 В Реестр принимается только уже построенный транспорт. Для ещё не построенных
                 образцов выберите раздел «Музей».
               </div>
             )}
 
-            <div className="inline-flex gap-1 p-1 rounded-full bg-white/[0.04] border border-white/[0.08]">
+            <div className="inline-flex gap-1 p-1 rounded-xl bg-ink/[0.04] border border-ink/[0.08]">
               <button
                 type="button"
                 onClick={() => setIsMuseum(false)}
                 className={`px-3.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-                  !isMuseum ? 'bg-white text-black' : 'text-neutral-400 hover:text-white'
+                  !isMuseum ? 'bg-accent text-on-accent' : 'text-muted hover:text-ink'
                 }`}
               >
                 Реестр (построен)
@@ -1363,7 +1372,7 @@ export function TransportRegistry({
                 type="button"
                 onClick={() => setIsMuseum(true)}
                 className={`px-3.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-                  isMuseum ? 'bg-white text-black' : 'text-neutral-400 hover:text-white'
+                  isMuseum ? 'bg-accent text-on-accent' : 'text-muted hover:text-ink'
                 }`}
               >
                 Музей (не построен)
@@ -1385,7 +1394,7 @@ export function TransportRegistry({
               >
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                       Бортовой номер *
                     </label>
                     <input
@@ -1398,7 +1407,7 @@ export function TransportRegistry({
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                       Название *
                     </label>
                     <input
@@ -1414,7 +1423,7 @@ export function TransportRegistry({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="min-w-0">
-                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                       Тип
                     </label>
                     <CustomSelect
@@ -1429,7 +1438,7 @@ export function TransportRegistry({
 
                   {editorMode === 'vehicle' && (
                     <div className="min-w-0">
-                      <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                      <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                         Статус допуска к БЗ
                       </label>
                       <CustomSelect
@@ -1448,7 +1457,7 @@ export function TransportRegistry({
                   <div
                     className={`min-w-0 ${editorMode === 'application' ? 'sm:col-span-2' : ''}`}
                   >
-                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                       Профиль БЗ
                     </label>
                     <input
@@ -1463,7 +1472,7 @@ export function TransportRegistry({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="min-w-0">
-                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                       Формирование
                     </label>
                     <CustomSelect
@@ -1484,7 +1493,7 @@ export function TransportRegistry({
                   {editorMode === 'vehicle' && (
                     <>
                       <div className="min-w-0">
-                        <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                        <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                           Ответственный
                         </label>
                         <PlayerPicker
@@ -1495,7 +1504,7 @@ export function TransportRegistry({
                         />
                       </div>
                       <div className="min-w-0">
-                        <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                        <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                           Инженер
                         </label>
                         <PlayerPicker
@@ -1509,24 +1518,24 @@ export function TransportRegistry({
                   )}
 
                   <div className="min-w-0">
-                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                       Точка базирования на карте
                     </label>
                     <button
                       type="button"
                       onClick={() => setMapPickerOpen(true)}
-                      className="tactical-input w-full min-w-0 flex items-center justify-between gap-2 text-left hover:border-white/35 transition-colors cursor-pointer"
+                      className="tactical-input w-full min-w-0 flex items-center justify-between gap-2 text-left hover:border-ink/35 transition-colors cursor-pointer"
                     >
                       <span className="flex items-center gap-2 min-w-0 flex-1">
-                        <MapPin className="w-4 h-4 text-white shrink-0" />
+                        <MapPin className="w-4 h-4 text-ink shrink-0" />
                         {(() => {
                           const sel = markers.find((m) => m.id === homeMarkerId);
                           return sel ? (
-                            <span className="text-sm text-white truncate">
+                            <span className="text-sm text-ink truncate">
                               {sel.title} ({sel.coord_x}, {sel.coord_z})
                             </span>
                           ) : (
-                            <span className="text-sm text-neutral-400 truncate">
+                            <span className="text-sm text-muted truncate">
                               Выбрать на карте
                             </span>
                           );
@@ -1546,7 +1555,7 @@ export function TransportRegistry({
                               setHomeMarkerId('');
                             }
                           }}
-                          className="p-0.5 rounded hover:bg-white/10 text-neutral-400 hover:text-white shrink-0"
+                          className="p-0.5 rounded hover:bg-ink/10 text-muted hover:text-ink shrink-0"
                           title="Убрать точку"
                         >
                           <X className="w-3.5 h-3.5" />
@@ -1558,7 +1567,7 @@ export function TransportRegistry({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                       Описание
                     </label>
                     <textarea
@@ -1571,7 +1580,7 @@ export function TransportRegistry({
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                    <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                       Заметки
                     </label>
                     <textarea
@@ -1585,7 +1594,7 @@ export function TransportRegistry({
                 </div>
 
                 <div className="space-y-2.5">
-                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400">
+                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted">
                     Фотографии техники
                   </label>
                   <div className="flex flex-col sm:flex-row gap-2">
@@ -1628,7 +1637,7 @@ export function TransportRegistry({
                       {imageUrls.map((src, idx) => (
                         <div
                           key={`${src}-${idx}`}
-                          className="relative h-20 rounded-xl bg-[#08080a] border border-white/12 p-1 flex items-center justify-center overflow-hidden group"
+                          className="relative h-20 rounded-xl bg-base border border-ink/12 p-1 flex items-center justify-center overflow-hidden group"
                         >
                           <img
                             src={src}
@@ -1640,7 +1649,7 @@ export function TransportRegistry({
                             onClick={() =>
                               setImageUrls((prev) => prev.filter((_, i) => i !== idx))
                             }
-                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/85 border border-white/25 text-white flex items-center justify-center hover:bg-white hover:text-black transition-colors cursor-pointer"
+                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/85 border border-white/25 text-white flex items-center justify-center hover:bg-accent hover:text-on-accent transition-colors cursor-pointer"
                             title="Удалить фото"
                           >
                             <X className="w-3 h-3" />
@@ -1665,7 +1674,7 @@ export function TransportRegistry({
               )}
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-white/[0.08]">
+            <div className="flex justify-end gap-2 pt-3 border-t border-ink/[0.08]">
               <button
                 type="button"
                 onClick={() => setEditorMode(null)}
@@ -1733,7 +1742,7 @@ export function TransportRegistry({
           <button
             type="button"
             onClick={() => setLightboxUrl(null)}
-            className="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/10 hover:bg-white hover:text-black text-white flex items-center justify-center transition-colors cursor-pointer"
+            className="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/10 hover:bg-accent hover:text-on-accent text-white flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -1765,23 +1774,23 @@ function MonoCheckbox({
       onClick={() => onChange(!checked)}
       className={`w-full text-left flex items-start gap-3 p-2.5 rounded-xl border transition-colors cursor-pointer ${
         checked
-          ? 'bg-white/[0.07] border-white/30'
-          : 'bg-white/[0.02] border-white/[0.08] hover:border-white/20'
+          ? 'bg-ink/[0.07] border-ink/30'
+          : 'bg-ink/[0.02] border-ink/[0.08] hover:border-ink/20'
       }`}
     >
       <span
         className={`mt-0.5 w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
           checked
-            ? 'bg-white border-white text-black'
-            : 'bg-white/[0.04] border-white/25 text-transparent'
+            ? 'bg-accent border-accent text-on-accent'
+            : 'bg-ink/[0.04] border-ink/25 text-transparent'
         }`}
       >
         <Check className="w-3 h-3 stroke-[3]" />
       </span>
       <span className="min-w-0">
-        <span className="block text-xs font-medium text-white leading-snug">{title}</span>
+        <span className="block text-xs font-medium text-ink leading-snug">{title}</span>
         {subtitle && (
-          <span className="block text-[10px] text-neutral-500 mt-0.5">{subtitle}</span>
+          <span className="block text-[10px] text-muted mt-0.5">{subtitle}</span>
         )}
       </span>
     </button>
@@ -1798,21 +1807,21 @@ function GroundTrialsForm({
   const patch = (p: Partial<GroundTrials>) => onChange({ ...value, ...p });
 
   return (
-    <div className="p-4 rounded-2xl bg-white/[0.025] border border-white/[0.12] space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
+    <div className="p-4 rounded-2xl bg-ink/[0.025] border border-ink/[0.12] space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/[0.08] pb-2.5">
         <div>
-          <div className="text-[11px] font-mono uppercase tracking-[0.15em] text-white font-medium">
+          <div className="text-[11px] font-mono uppercase tracking-[0.15em] text-ink font-medium">
             Проверка испытаний
           </div>
-          <div className="text-[11px] text-neutral-500 mt-0.5">
+          <div className="text-[11px] text-muted mt-0.5">
             Показатели ходовых и конструкционных испытаний
           </div>
         </div>
         <span
           className={`px-2.5 py-0.5 rounded-full font-mono text-[10px] ${
             value.has_solid_fuel && value.has_manual_fcs
-              ? 'bg-white text-black font-semibold'
-              : 'bg-white/[0.05] text-neutral-400 border border-white/15'
+              ? 'bg-accent text-on-accent font-semibold'
+              : 'bg-ink/[0.05] text-muted border border-ink/15'
           }`}
         >
           {value.has_solid_fuel && value.has_manual_fcs
@@ -1823,12 +1832,12 @@ function GroundTrialsForm({
 
       {/* 1. Максимальная скорость при полной боевой нагрузке */}
       <div className="space-y-2">
-        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300">
+        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-soft">
           1. Максимальная скорость при полной боевой нагрузке
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+            <label className="block text-[10px] font-mono text-muted mb-1">
               По шоссе
             </label>
             <input
@@ -1840,7 +1849,7 @@ function GroundTrialsForm({
             />
           </div>
           <div>
-            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+            <label className="block text-[10px] font-mono text-muted mb-1">
               На пересечённой местности
             </label>
             <input
@@ -1856,7 +1865,7 @@ function GroundTrialsForm({
 
       {/* 2. Способность преодолевать водные преграды */}
       <div className="space-y-2">
-        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300">
+        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-soft">
           2. Способность преодолевать водные преграды
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
@@ -1866,7 +1875,7 @@ function GroundTrialsForm({
             title="Преодолевает водные преграды"
           />
           <div>
-            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+            <label className="block text-[10px] font-mono text-muted mb-1">
               Максимальная скорость на воде
             </label>
             <input
@@ -1883,7 +1892,7 @@ function GroundTrialsForm({
       {/* 3. Максимально преодолеваемая высота + 5. Длина и угол возвышения */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300 mb-1">
+          <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-soft mb-1">
             3. Высота отвесной стены
           </div>
           <input
@@ -1895,7 +1904,7 @@ function GroundTrialsForm({
           />
         </div>
         <div>
-          <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300 mb-1">
+          <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-soft mb-1">
             5. Длина и угол возвышения
           </div>
           <input
@@ -1910,12 +1919,12 @@ function GroundTrialsForm({
 
       {/* 4. Конструкционные особенности */}
       <div className="space-y-2.5">
-        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300">
+        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-soft">
           4. Конструкционные особенности
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+            <label className="block text-[10px] font-mono text-muted mb-1">
               Количество физ-объектов
             </label>
             <input
@@ -1927,7 +1936,7 @@ function GroundTrialsForm({
             />
           </div>
           <div>
-            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+            <label className="block text-[10px] font-mono text-muted mb-1">
               Состав экипажа
             </label>
             <input
@@ -1956,7 +1965,7 @@ function GroundTrialsForm({
         </div>
 
         <div>
-          <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+          <label className="block text-[10px] font-mono text-muted mb-1">
             Альтернативные варианты СУО и основных двигательных агрегатов
           </label>
           <textarea
@@ -1982,11 +1991,11 @@ function GroundTrialsDetails({
   if (!trials || !hasAnyGroundTrials(trials)) {
     if (compact) return null;
     return (
-      <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.08]">
-        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500 mb-1">
+      <div className="p-4 rounded-xl bg-ink/[0.02] border border-ink/[0.08]">
+        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
           Протокол испытаний
         </div>
-        <div className="text-xs font-mono text-neutral-500">
+        <div className="text-xs font-mono text-muted">
           Данные испытаний ещё не заполнены.
         </div>
       </div>
@@ -1996,16 +2005,16 @@ function GroundTrialsDetails({
   const meetsMandatory = trials.has_solid_fuel && trials.has_manual_fcs;
 
   return (
-    <div className="p-4 rounded-xl bg-white/[0.025] border border-white/[0.1] space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
-        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-white">
+    <div className="p-4 rounded-xl bg-ink/[0.025] border border-ink/[0.1] space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/[0.07] pb-2">
+        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-ink">
           Протокол испытаний
         </div>
         <span
           className={`px-2 py-0.5 rounded-full font-mono text-[10px] ${
             meetsMandatory
-              ? 'bg-white text-black font-semibold'
-              : 'bg-white/[0.06] text-neutral-300 border border-white/20'
+              ? 'bg-accent text-on-accent font-semibold'
+              : 'bg-ink/[0.06] text-soft border border-ink/20'
           }`}
         >
           {meetsMandatory
@@ -2015,41 +2024,41 @@ function GroundTrialsDetails({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-        <div className="p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.06]">
-          <div className="text-[10px] font-mono text-neutral-500">
+        <div className="p-2.5 rounded-lg bg-ink/[0.02] border border-ink/[0.06]">
+          <div className="text-[10px] font-mono text-muted">
             1. Макс. скорость (полная нагрузка)
           </div>
-          <div className="text-neutral-200 mt-1 space-y-0.5 font-mono">
+          <div className="text-soft mt-1 space-y-0.5 font-mono">
             <div>Шоссе: {trials.highway_speed || '—'}</div>
             <div>Пересечённая (2–6 бл.): {trials.offroad_speed || '—'}</div>
           </div>
         </div>
 
-        <div className="p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.06]">
-          <div className="text-[10px] font-mono text-neutral-500">
+        <div className="p-2.5 rounded-lg bg-ink/[0.02] border border-ink/[0.06]">
+          <div className="text-[10px] font-mono text-muted">
             2. Водные преграды
           </div>
-          <div className="text-neutral-200 mt-1 space-y-0.5 font-mono">
+          <div className="text-soft mt-1 space-y-0.5 font-mono">
             <div>Преодоление: {trials.water_capable ? 'Да' : 'Нет'}</div>
             <div>Скорость на воде: {trials.water_speed || '—'}</div>
           </div>
         </div>
 
-        <div className="p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.06]">
-          <div className="text-[10px] font-mono text-neutral-500">
+        <div className="p-2.5 rounded-lg bg-ink/[0.02] border border-ink/[0.06]">
+          <div className="text-[10px] font-mono text-muted">
             3. Отвесная стена / 5. Подъём (м на градус)
           </div>
-          <div className="text-neutral-200 mt-1 space-y-0.5 font-mono">
+          <div className="text-soft mt-1 space-y-0.5 font-mono">
             <div>Высота стены: {trials.max_wall_height || '—'}</div>
             <div>Угол возвышения: {trials.slope_capability || '—'}</div>
           </div>
         </div>
 
-        <div className="p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.06]">
-          <div className="text-[10px] font-mono text-neutral-500">
+        <div className="p-2.5 rounded-lg bg-ink/[0.02] border border-ink/[0.06]">
+          <div className="text-[10px] font-mono text-muted">
             4. Конструкция и экипаж
           </div>
-          <div className="text-neutral-200 mt-1 space-y-0.5 font-mono">
+          <div className="text-soft mt-1 space-y-0.5 font-mono">
             <div>Физ-объектов: {trials.phys_objects || '—'}</div>
             <div>Экипаж: {trials.crew_composition || '—'}</div>
           </div>
@@ -2060,8 +2069,8 @@ function GroundTrialsDetails({
         <span
           className={`px-2.5 py-1 rounded-full border ${
             trials.has_solid_fuel
-              ? 'bg-white/[0.08] border-white/25 text-white'
-              : 'bg-white/[0.02] border-white/10 text-neutral-500'
+              ? 'bg-ink/[0.08] border-ink/25 text-ink'
+              : 'bg-ink/[0.02] border-ink/10 text-muted'
           }`}
         >
           {trials.has_solid_fuel ? '✓' : '✕'} Твердотопливные агрегаты
@@ -2069,8 +2078,8 @@ function GroundTrialsDetails({
         <span
           className={`px-2.5 py-1 rounded-full border ${
             trials.has_manual_fcs
-              ? 'bg-white/[0.08] border-white/25 text-white'
-              : 'bg-white/[0.02] border-white/10 text-neutral-500'
+              ? 'bg-ink/[0.08] border-ink/25 text-ink'
+              : 'bg-ink/[0.02] border-ink/10 text-muted'
           }`}
         >
           {trials.has_manual_fcs ? '✓' : '✕'} СУО без пульта управления
@@ -2078,8 +2087,8 @@ function GroundTrialsDetails({
       </div>
 
       {trials.alt_systems_notes && (
-        <div className="p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.06] text-xs text-neutral-300 whitespace-pre-wrap">
-          <div className="text-[10px] font-mono text-neutral-500 mb-1">
+        <div className="p-2.5 rounded-lg bg-ink/[0.02] border border-ink/[0.06] text-xs text-soft whitespace-pre-wrap">
+          <div className="text-[10px] font-mono text-muted mb-1">
             Альтернативные СУО и двигательные агрегаты
           </div>
           {trials.alt_systems_notes}
@@ -2108,24 +2117,24 @@ function AirTrialsForm({
     value.speed_limit_handling,
     value.control_survivability,
     value.spin_risk,
-  ].filter((v) => v.trim().length > 0).length;
+  ].filter((v) => v?.trim()).length;
 
   return (
-    <div className="p-4 rounded-2xl bg-white/[0.025] border border-white/[0.12] space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
+    <div className="p-4 rounded-2xl bg-ink/[0.025] border border-ink/[0.12] space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/[0.08] pb-2.5">
         <div>
-          <div className="text-[11px] font-mono uppercase tracking-[0.15em] text-white font-medium">
+          <div className="text-[11px] font-mono uppercase tracking-[0.15em] text-ink font-medium">
             Испытания лётной техники
           </div>
-          <div className="text-[11px] text-neutral-500 mt-0.5">
+          <div className="text-[11px] text-muted mt-0.5">
             Скорость, устойчивость к ветрам и протокол управляемости
           </div>
         </div>
         <span
           className={`px-2.5 py-0.5 rounded-full font-mono text-[10px] ${
             filledCount === 9
-              ? 'bg-white text-black font-semibold'
-              : 'bg-white/[0.05] text-neutral-400 border border-white/15'
+              ? 'bg-accent text-on-accent font-semibold'
+              : 'bg-ink/[0.05] text-muted border border-ink/15'
           }`}
         >
           Заполнено: {filledCount} / 9
@@ -2134,12 +2143,12 @@ function AirTrialsForm({
 
       {/* 1. Скорость и устойчивость к ветрам */}
       <div className="space-y-2">
-        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300">
+        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-soft">
           1. Лётно-технические показатели
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+            <label className="block text-[10px] font-mono text-muted mb-1">
               Максимальная фронтальная скорость, м/с
             </label>
             <input
@@ -2151,7 +2160,7 @@ function AirTrialsForm({
             />
           </div>
           <div>
-            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+            <label className="block text-[10px] font-mono text-muted mb-1">
               Устойчивость к ветрам
             </label>
             <input
@@ -2166,14 +2175,14 @@ function AirTrialsForm({
       </div>
 
       {/* 2. Управляемость */}
-      <div className="space-y-3 pt-1 border-t border-white/[0.06]">
-        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300">
+      <div className="space-y-3 pt-1 border-t border-ink/[0.06]">
+        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-soft">
           2. Управляемость
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+            <label className="block text-[10px] font-mono text-muted mb-1">
               Время отклика
             </label>
             <input
@@ -2185,7 +2194,7 @@ function AirTrialsForm({
             />
           </div>
           <div>
-            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+            <label className="block text-[10px] font-mono text-muted mb-1">
               Скорость виража
             </label>
             <input
@@ -2200,7 +2209,7 @@ function AirTrialsForm({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+            <label className="block text-[10px] font-mono text-muted mb-1">
               Воздушная «змейка»
             </label>
             <input
@@ -2212,7 +2221,7 @@ function AirTrialsForm({
             />
           </div>
           <div>
-            <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+            <label className="block text-[10px] font-mono text-muted mb-1">
               Стабилизация
             </label>
             <input
@@ -2226,7 +2235,7 @@ function AirTrialsForm({
         </div>
 
         <div>
-          <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+          <label className="block text-[10px] font-mono text-muted mb-1">
             Рули на пределе скоростей
           </label>
           <input
@@ -2239,7 +2248,7 @@ function AirTrialsForm({
         </div>
 
         <div>
-          <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+          <label className="block text-[10px] font-mono text-muted mb-1">
             Живучесть управления
           </label>
           <input
@@ -2252,7 +2261,7 @@ function AirTrialsForm({
         </div>
 
         <div>
-          <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+          <label className="block text-[10px] font-mono text-muted mb-1">
             Риск потери управления
           </label>
           <input
@@ -2277,11 +2286,11 @@ function AirTrialsDetails({
 }) {
   if (!trials || !hasAnyAirTrials(trials)) {
     return (
-      <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.08]">
-        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500 mb-1">
+      <div className="p-4 rounded-xl bg-ink/[0.02] border border-ink/[0.08]">
+        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
           Испытания лётной техники
         </div>
-        <div className="text-xs font-mono text-neutral-500">
+        <div className="text-xs font-mono text-muted">
           Протокол лётных испытаний не заполнен.
         </div>
       </div>
@@ -2302,15 +2311,15 @@ function AirTrialsDetails({
 
   return (
     <div
-      className={`rounded-xl bg-white/[0.025] border border-white/[0.1] space-y-3 ${
+      className={`rounded-xl bg-ink/[0.025] border border-ink/[0.1] space-y-3 ${
         compact ? 'p-3' : 'p-4'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-300">
+        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-soft">
           Испытания лётной техники
         </div>
-        <span className="px-2.5 py-0.5 rounded-full font-mono text-[10px] bg-white/[0.07] text-neutral-200 border border-white/15">
+        <span className="px-2.5 py-0.5 rounded-full font-mono text-[10px] bg-ink/[0.07] text-soft border border-ink/15">
           Пунктов: {rows.length} / 9
         </span>
       </div>
@@ -2319,10 +2328,10 @@ function AirTrialsDetails({
         {rows.map((r) => (
           <div
             key={r.label}
-            className="p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.06]"
+            className="p-2.5 rounded-lg bg-ink/[0.02] border border-ink/[0.06]"
           >
-            <div className="text-[10px] font-mono text-neutral-500">{r.label}</div>
-            <div className="text-white mt-0.5 leading-snug">{r.value}</div>
+            <div className="text-[10px] font-mono text-muted">{r.label}</div>
+            <div className="text-ink mt-0.5 leading-snug">{r.value}</div>
           </div>
         ))}
       </div>

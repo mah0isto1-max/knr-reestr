@@ -42,7 +42,7 @@ export default async function TransportPage() {
     supabase
       .from('map_markers')
       .select('id, title, category, coord_x, coord_y, coord_z, layer_id')
-      .not('description', 'like', '[[PING:%')
+      .or('description.is.null,description.not.like.[[PING:*')
       .order('title', { ascending: true }),
     supabase.from('map_layers').select('*').eq('dimension', 'overworld').limit(1),
     supabase

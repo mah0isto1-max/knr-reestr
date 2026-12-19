@@ -58,20 +58,23 @@ export function ConfirmDialog({
       }}
     >
       <form
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         onSubmit={(e) => {
           e.preventDefault();
           if (!canSubmit) return;
           onConfirm(inputMode ? inputValue : undefined);
         }}
-        className="panel-elevated w-full max-w-md p-6 space-y-5 shadow-[0_30px_80px_rgba(0,0,0,0.9)]"
+        className="panel-elevated w-full max-w-md p-6 space-y-5 max-h-[90dvh] overflow-auto"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1.5">
-            <h3 className="text-base font-medium text-white tracking-[-0.01em]">
+            <h3 className="text-base font-medium text-ink tracking-[-0.01em]">
               {title}
             </h3>
             {description && (
-              <p className="text-sm text-neutral-400 leading-relaxed">
+              <p className="text-sm text-muted leading-relaxed">
                 {description}
               </p>
             )}
@@ -79,7 +82,8 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={onCancel}
-            className="text-neutral-500 hover:text-white p-1 transition-colors cursor-pointer"
+            aria-label="Закрыть"
+            className="text-muted hover:text-ink p-1 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -96,10 +100,11 @@ export function ConfirmDialog({
           />
         )}
 
-        <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-white/[0.08]">
+        <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-ink/[0.08]">
           <button
             type="button"
             onClick={onCancel}
+            autoFocus={!inputMode}
             className="btn-secondary px-4 py-2 text-xs cursor-pointer"
           >
             {cancelLabel}

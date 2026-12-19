@@ -67,16 +67,13 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user && pathname !== '/login') {
+  if ((!user && pathname !== '/login') || (user && pathname === '/login')) {
     const url = request.nextUrl.clone();
-    url.pathname = '/login';
-    return NextResponse.redirect(url);
-  }
-
-  if (user && pathname === '/login') {
-    const url = request.nextUrl.clone();
-    url.pathname = '/';
-    return NextResponse.redirect(url);
+    url.pathname = user ? '/' : '/login';
+    const redirect = NextResponse.redirect(url);
+    // Preserve refreshed or cleared session cookies on redirects as well.
+    for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+    return redirect;
   }
 
   return response;

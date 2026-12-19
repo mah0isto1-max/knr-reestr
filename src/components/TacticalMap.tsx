@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import L from 'leaflet';
 import {
   Crosshair,
+  ChevronDown,
   Plus,
   Copy,
   Check,
@@ -142,6 +143,7 @@ export function TacticalMap({
   ranks,
 }: TacticalMapProps) {
   const router = useRouter();
+  const [panelOpen, setPanelOpen] = useState(false);
   const searchParams = useSearchParams();
   const focusMarkerId = searchParams.get('marker');
   const { profile } = useAuth();
@@ -534,10 +536,13 @@ export function TacticalMap({
     });
 
     mapRef.current = map;
+    const observer = new ResizeObserver(() => map.invalidateSize({ animate: false }));
+    observer.observe(mapContainerRef.current);
 
     return () => {
       window.removeEventListener('mouseup', onWindowMouseUp);
       window.removeEventListener('blur', onWindowMouseUp);
+      observer.disconnect();
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;
@@ -576,13 +581,13 @@ export function TacticalMap({
     const step = span > 6000 ? 1000 : span > 2000 ? 500 : 250;
 
     const gridStyle: L.PolylineOptions = {
-      color: '#ffffff',
+      color: activeLayer.image_url ? '#ffffff' : 'var(--ink)',
       weight: 1,
       opacity: activeLayer.image_url ? 0.1 : 0.08,
       interactive: false,
     };
     const axisStyle: L.PolylineOptions = {
-      color: '#ffffff',
+      color: activeLayer.image_url ? '#ffffff' : 'var(--ink)',
       weight: 1,
       opacity: 0.28,
       dashArray: '4 6',
@@ -1296,6 +1301,7 @@ export function TacticalMap({
   }
 
   function panToMarker(m: MapMarker) {
+    setPanelOpen(false);
     setSelectedMarker(m);
     mapRef.current?.panTo(mcToLatLng(m.coord_x, m.coord_z), { animate: true });
   }
@@ -1304,23 +1310,28 @@ export function TacticalMap({
     selectedMarker && (canModerateAll || selectedMarker.created_by === profile?.id);
 
   return (
-    <div className="flex flex-col lg:flex-row h-[calc(100dvh-73px)] max-h-[calc(100dvh-73px)] w-full overflow-hidden">
+    <div className="map-workspace flex flex-col lg:flex-row h-[calc(100dvh-73px)] max-h-[calc(100dvh-73px)] w-full overflow-hidden">
       {/* Left Panel */}
-      <div className="w-full lg:w-80 xl:w-96 bg-[#0a0a0c] border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col shrink-0 min-h-0 max-h-[42dvh] lg:h-full lg:max-h-full overflow-hidden">
-        <div className="p-4 border-b border-white/[0.08] space-y-3">
+      <button type="button" className="map-toggle lg:hidden" aria-expanded={panelOpen}
+        aria-controls="map-panel" onClick={() => setPanelOpen(!panelOpen)}>
+        <Search size={16} /> Поиск и метки ({visibleMarkers.length})
+        <ChevronDown size={16} className={panelOpen ? 'ml-auto rotate-180' : 'ml-auto'} />
+      </button>
+      <div id="map-panel" className={`${panelOpen ? 'flex' : 'hidden'} lg:flex w-full lg:w-80 xl:w-96 bg-surface border-b lg:border-b-0 lg:border-r border-ink/[0.08] flex-col shrink-0 min-h-0 lg:h-full`}>
+        <div className="p-4 border-b border-ink/[0.08] space-y-3">
           <div className="flex items-center justify-between">
-            <h1 className="text-xs font-mono uppercase tracking-[0.16em] text-white font-medium">
+            <h1 className="text-xs font-mono uppercase tracking-[0.16em] text-ink font-medium">
               Командная карта
             </h1>
             <span className="mono-pill text-[10px]">
-              <span className="w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_6px_#fff]" />
+              <span className={`w-1.5 h-1.5 rounded-full ${realtimeStatus === 'live' ? 'bg-good' : 'bg-wait'}`} />
               {realtimeStatus === 'live' ? 'LIVE' : 'SYNC'}
             </span>
           </div>
 
           {/* Operation Plan Selector (Squad/Iron Nest Tactical Layers) */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500">
+            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.14em] text-muted">
               <span>План операции</span>
               <span>{planDrawings.length} эл.</span>
             </div>
@@ -1340,8 +1351,8 @@ export function TacticalMap({
               {canManagePlans && (
                 <button
                   type="button"
-                  onClick={() => setCreatePlanOpen(true)}
-                  className="btn-secondary p-2 text-neutral-300 hover:text-white shrink-0 cursor-pointer"
+                  onClick={() => { setPanelOpen(false); setCreatePlanOpen(true); }}
+                  className="btn-secondary p-2 text-soft hover:text-ink shrink-0 cursor-pointer"
                   title="Создать план операции"
                 >
                   <Plus className="w-4 h-4" />
@@ -1350,8 +1361,8 @@ export function TacticalMap({
               {activePlanId && canManagePlans && (
                 <button
                   type="button"
-                  onClick={() => setDeletePlanOpen(true)}
-                  className="btn-secondary p-2 text-neutral-400 hover:text-white shrink-0 cursor-pointer"
+                  onClick={() => { setPanelOpen(false); setDeletePlanOpen(true); }}
+                  className="btn-secondary p-2 text-muted hover:text-ink shrink-0 cursor-pointer"
                   title="Удалить текущий план"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -1364,7 +1375,7 @@ export function TacticalMap({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => setPlacingMode((v) => !v)}
+                onClick={() => { setPanelOpen(false); setPlacingMode((v) => !v); }}
                 className={`py-2 px-2.5 rounded-lg text-xs font-mono flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                   placingMode ? 'btn-primary' : 'btn-secondary'
                 }`}
@@ -1374,7 +1385,7 @@ export function TacticalMap({
               </button>
               <button
                 type="button"
-                onClick={openNewMarkerModal}
+                onClick={() => { setPanelOpen(false); openNewMarkerModal(); }}
                 className="btn-secondary py-2 px-2.5 text-xs font-mono flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" /> Координаты
@@ -1384,12 +1395,13 @@ export function TacticalMap({
 
           <div className="space-y-2">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Поиск метки или координат..."
+                aria-label="Поиск по карте"
+                placeholder="Метка или координаты"
                 className="tactical-input w-full pl-9 py-1.5 text-xs"
               />
             </div>
@@ -1408,9 +1420,9 @@ export function TacticalMap({
         </div>
 
         {/* Markers List */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-1.5">
+        <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto p-3 space-y-1.5">
           {visibleMarkers.length === 0 ? (
-            <div className="text-center text-xs font-mono text-neutral-600 py-8">
+            <div className="text-center text-sm text-muted py-8">
               Меток пока нет.
             </div>
           ) : (
@@ -1424,26 +1436,26 @@ export function TacticalMap({
                   onClick={() => panToMarker(m)}
                   className={`w-full text-left p-3 rounded-xl border transition-colors cursor-pointer ${
                     isSelected
-                      ? 'bg-white/[0.08] border-white/35'
-                      : 'bg-white/[0.02] border-white/[0.06] hover:border-white/20'
+                      ? 'bg-ink/[0.08] border-ink/35'
+                      : 'bg-ink/[0.02] border-ink/[0.06] hover:border-ink/20'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-6 h-6 rounded-full bg-white/[0.08] text-white flex items-center justify-center shrink-0">
+                      <span className="w-6 h-6 rounded-full bg-ink/[0.08] text-ink flex items-center justify-center shrink-0">
                         <MarkerCategoryIcon category={m.category} className="w-3.5 h-3.5" />
                       </span>
-                      <span className="text-xs font-medium text-white truncate">
+                      <span className="text-xs font-medium text-ink truncate">
                         {m.title}
                       </span>
                     </div>
                     {m.min_rank_order > 0 && (
-                      <Lock className="w-3 h-3 text-neutral-400 shrink-0" />
+                      <Lock className="w-3 h-3 text-muted shrink-0" />
                     )}
                   </div>
-                  <div className="flex items-center justify-between mt-1.5 text-[10px] font-mono text-neutral-500">
+                  <div className="flex items-center justify-between mt-1.5 text-[10px] font-mono text-muted">
                     <span>{cat.label}</span>
-                    <span className="text-neutral-300">
+                    <span className="text-soft">
                       {m.coord_x} / {m.coord_z}
                     </span>
                   </div>
@@ -1456,7 +1468,7 @@ export function TacticalMap({
 
       {/* Map Viewport */}
       <div
-        className={`flex-1 relative min-h-[320px] ${
+        className={`flex-1 relative min-h-0 min-w-0 isolate ${
           placingMode || drawTool !== 'select'
             ? '[&_.leaflet-container]:!cursor-crosshair'
             : ''
@@ -1466,8 +1478,8 @@ export function TacticalMap({
 
         {/* Squad / Iron Nest Tactical Drawing Toolbar */}
         {canDraw && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[1000] flex flex-col items-center gap-2 max-w-[calc(100%-2rem)]">
-            <div className="flex flex-wrap items-center justify-center gap-1 px-2 py-1.5 rounded-full bg-[#0a0a0c]/92 border border-white/15 backdrop-blur-md shadow-2xl">
+          <div className="draw-tools absolute top-4 left-1/2 -translate-x-1/2 z-[1000] flex flex-col items-center gap-2 max-w-[calc(100%-2rem)]">
+            <div className="flex flex-wrap items-center justify-center gap-1 px-2 py-1.5 rounded-full bg-surface/92 border border-ink/15 backdrop-blur-md shadow-2xl">
               {(
                 [
                   { id: 'select', label: 'Курсор', icon: MousePointer2 },
@@ -1495,8 +1507,8 @@ export function TacticalMap({
                     }}
                     className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
                       active
-                        ? 'bg-white text-black'
-                        : 'text-neutral-300 hover:text-white hover:bg-white/[0.08]'
+                        ? 'bg-accent text-on-accent'
+                        : 'text-soft hover:text-ink hover:bg-ink/[0.08]'
                     }`}
                     title={t.label}
                   >
@@ -1510,7 +1522,7 @@ export function TacticalMap({
                 <button
                   type="button"
                   onClick={() => setClearAllOpen(true)}
-                  className="px-2.5 py-1.5 rounded-full text-xs font-mono text-neutral-400 hover:text-white hover:bg-white/[0.08] flex items-center gap-1 transition-colors cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-full text-xs font-mono text-muted hover:text-ink hover:bg-ink/[0.08] flex items-center gap-1 transition-colors cursor-pointer"
                   title="Очистить рисунки текущего плана"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -1519,7 +1531,7 @@ export function TacticalMap({
 
               {drawTool !== 'select' && drawTool !== 'eraser' && (
                 <>
-                  <span className="w-px h-5 bg-white/15 mx-1" />
+                  <span className="w-px h-5 bg-ink/15 mx-1" />
                   <div className="flex items-center gap-1.5 px-1">
                     {DRAW_COLORS.map((c) => (
                       <button
@@ -1530,7 +1542,7 @@ export function TacticalMap({
                         style={{ backgroundColor: c.hex }}
                         className={`w-4 h-4 rounded-full transition-transform cursor-pointer ${
                           drawColor === c.hex
-                            ? 'ring-2 ring-white ring-offset-2 ring-offset-[#0a0a0c] scale-110'
+                            ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface scale-110'
                             : 'opacity-65 hover:opacity-100'
                         }`}
                       />
@@ -1541,8 +1553,8 @@ export function TacticalMap({
                     onClick={() => setDrawDashed((v) => !v)}
                     className={`px-2.5 py-1 rounded-full text-[11px] font-mono border transition-colors cursor-pointer ${
                       drawDashed
-                        ? 'bg-white text-black border-white'
-                        : 'text-neutral-400 border-white/15 hover:text-white'
+                        ? 'bg-accent text-on-accent border-accent'
+                        : 'text-muted border-ink/15 hover:text-ink'
                     }`}
                     title="Пунктирная линия"
                   >
@@ -1554,27 +1566,27 @@ export function TacticalMap({
 
             {/* Active Tool Hint / Draft Controls */}
             {drawTool === 'eraser' && (
-              <div className="px-3.5 py-1.5 rounded-full bg-[#0a0a0c]/92 border border-white/15 backdrop-blur-md text-xs font-mono text-neutral-200 shadow-xl">
+              <div className="px-3.5 py-1.5 rounded-full bg-surface/92 border border-ink/15 backdrop-blur-md text-xs font-mono text-soft shadow-xl">
                 Кликните по любому рисунку или линии — он сразу удалится
               </div>
             )}
 
             {drawTool === 'freehand' && (
-              <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0a0a0c]/92 border border-white/15 backdrop-blur-md text-xs font-mono text-neutral-200 shadow-xl">
+              <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface/92 border border-ink/15 backdrop-blur-md text-xs font-mono text-soft shadow-xl">
                 <span>Зажмите ЛКМ и рисуйте на карте</span>
               </div>
             )}
 
             {drawTool !== 'select' && drawTool !== 'eraser' && drawTool !== 'freehand' && (
-              <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-full bg-[#0a0a0c]/92 border border-white/15 backdrop-blur-md text-xs shadow-xl">
+              <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-full bg-surface/92 border border-ink/15 backdrop-blur-md text-xs shadow-xl">
                 <input
                   type="text"
                   value={drawLabel}
                   onChange={(e) => setDrawLabel(e.target.value)}
                   placeholder="Подпись"
-                  className="bg-transparent text-xs text-white placeholder:text-neutral-500 focus:outline-none w-36 font-mono"
+                  className="bg-transparent text-xs text-ink placeholder:text-muted focus:outline-none w-36 font-mono"
                 />
-                <span className="text-[11px] font-mono text-neutral-400">
+                <span className="text-[11px] font-mono text-muted">
                   {drawTool === 'circle'
                     ? draftPoints.length === 0
                       ? 'Клик 1: центр'
@@ -1585,7 +1597,7 @@ export function TacticalMap({
                   <button
                     type="button"
                     onClick={() => setDraftPoints((p) => p.slice(0, -1))}
-                    className="p-1 rounded-full hover:bg-white/10 text-neutral-300 cursor-pointer"
+                    className="p-1 rounded-full hover:bg-ink/10 text-soft cursor-pointer"
                     title="Убрать последнюю точку"
                   >
                     <Undo2 className="w-3.5 h-3.5" />
@@ -1609,7 +1621,7 @@ export function TacticalMap({
                       setDraftPoints([]);
                       setHoverPoint(null);
                     }}
-                    className="text-neutral-400 hover:text-white p-1 cursor-pointer"
+                    className="text-muted hover:text-ink p-1 cursor-pointer"
                     title="Сбросить"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -1621,7 +1633,7 @@ export function TacticalMap({
         )}
 
         {placingMode && (
-          <div className="absolute top-20 left-1/2 -translate-x-1/2 z-[1000] px-4 py-2 rounded-full bg-white text-black font-mono text-xs font-medium shadow-2xl flex items-center gap-3">
+          <div className="absolute top-20 left-1/2 -translate-x-1/2 z-[1000] px-4 py-2 rounded-full bg-accent text-on-accent font-mono text-xs font-medium shadow-2xl flex items-center gap-3">
             <Crosshair className="w-3.5 h-3.5" />
             Кликните на карту для постановки метки
             <button
@@ -1635,46 +1647,46 @@ export function TacticalMap({
         )}
 
         {/* Coordinate HUD */}
-        <div className="absolute bottom-5 left-5 z-[1000] px-3.5 py-1.5 rounded-full bg-[#0a0a0c]/90 border border-white/15 font-mono text-xs text-white backdrop-blur-md pointer-events-none flex items-center gap-2">
-          <span className="text-neutral-500">MC</span>
+        <div className="absolute bottom-5 left-5 z-[1000] px-3.5 py-1.5 rounded-full bg-surface/90 border border-ink/15 font-mono text-xs text-ink backdrop-blur-md pointer-events-none flex items-center gap-2">
+          <span className="text-muted">MC</span>
           <span>X {cursorCoords.x}</span>
-          <span className="text-neutral-600">/</span>
+          <span className="text-muted">/</span>
           <span>Z {cursorCoords.z}</span>
-          <span className="text-neutral-600 hidden sm:inline">•</span>
-          <span className="text-neutral-400 text-[10px] hidden sm:inline">
+          <span className="text-muted hidden sm:inline">•</span>
+          <span className="text-muted text-[10px] hidden sm:inline">
             ПКМ — временная точка
           </span>
         </div>
 
         {/* Selected Drawing Floating Card */}
         {selectedDrawing && !selectedMarker && (
-          <div className="absolute bottom-5 right-5 z-[1000] w-72 max-w-[calc(100%-2.5rem)] panel-elevated p-4 space-y-3">
+          <div className="absolute bottom-5 right-5 z-[1000] w-72 max-w-[calc(100%-2.5rem)] max-h-[calc(100%-2.5rem)] overflow-auto panel-elevated p-4 space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400">
+                <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.14em] text-muted">
                   <span
                     className="w-2.5 h-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: selectedDrawing.color }}
                   />
                   <span>{DRAW_KIND_LABELS[selectedDrawing.kind]}</span>
                 </div>
-                <h3 className="text-sm font-medium text-white mt-1 truncate">
+                <h3 className="text-sm font-medium text-ink mt-1 truncate">
                   {selectedDrawing.label || 'Без подписи'}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedDrawing(null)}
-                className="text-neutral-400 hover:text-white cursor-pointer"
+                className="text-muted hover:text-ink cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {selectedDrawing.kind === 'circle' && selectedDrawing.points.length >= 2 && (
-              <div className="text-xs font-mono text-neutral-400">
+              <div className="text-xs font-mono text-muted">
                 Радиус:{' '}
-                <span className="text-white">
+                <span className="text-ink">
                   {Math.round(
                     Math.hypot(
                       selectedDrawing.points[1][0] - selectedDrawing.points[0][0],
@@ -1690,7 +1702,7 @@ export function TacticalMap({
               <button
                 type="button"
                 onClick={() => void handleDeleteDrawing(selectedDrawing)}
-                className="btn-secondary w-full py-1.5 text-xs font-mono flex items-center justify-center gap-1.5 text-neutral-200 hover:text-white cursor-pointer"
+                className="btn-secondary w-full py-1.5 text-xs font-mono flex items-center justify-center gap-1.5 text-soft hover:text-ink cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" /> Удалить рисунок
               </button>
@@ -1700,47 +1712,47 @@ export function TacticalMap({
 
         {/* Selected Marker Floating Card */}
         {selectedMarker && (
-          <div className="absolute bottom-5 right-5 z-[1000] w-80 max-w-[calc(100%-2.5rem)] panel-elevated p-4 space-y-3">
+          <div className="absolute bottom-5 right-5 z-[1000] w-80 max-w-[calc(100%-2.5rem)] max-h-[calc(100%-2.5rem)] overflow-auto panel-elevated p-4 space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400">
+                <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] text-muted">
                   <MarkerCategoryIcon
                     category={selectedMarker.category}
-                    className="w-3.5 h-3.5 text-white"
+                    className="w-3.5 h-3.5 text-ink"
                   />
                   <span>{MARKER_CATEGORY_META[selectedMarker.category]?.label}</span>
                   {selectedMarker.min_rank_order > 0
                     ? ` • Секретная (${selectedMarker.min_rank_order}+)`
                     : ''}
                 </div>
-                <h3 className="text-base font-medium text-white mt-0.5">
+                <h3 className="text-base font-medium text-ink mt-0.5">
                   {selectedMarker.title}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedMarker(null)}
-                className="text-neutral-400 hover:text-white cursor-pointer"
+                className="text-muted hover:text-ink cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {selectedMarker.description && (
-              <p className="text-xs text-neutral-300 leading-relaxed whitespace-pre-wrap">
+              <p className="text-xs text-soft leading-relaxed whitespace-pre-wrap break-words">
                 {selectedMarker.description}
               </p>
             )}
 
-            <div className="p-2.5 rounded-xl bg-black/50 border border-white/[0.08] flex items-center justify-between font-mono text-xs">
-              <span className="text-white">
+            <div className="p-2.5 rounded-xl bg-base border border-ink/[0.08] flex flex-wrap gap-2 items-center justify-between font-mono text-xs">
+              <span className="text-ink">
                 {selectedMarker.coord_x} / {selectedMarker.coord_y} / {selectedMarker.coord_z}
               </span>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => copyCoords(selectedMarker, false)}
-                  className="px-2 py-1 rounded-md bg-white/[0.06] hover:bg-white hover:text-black text-[10px] text-neutral-200 flex items-center gap-1 transition-colors cursor-pointer"
+                  className="px-2 py-1 rounded-md bg-ink/[0.06] hover:bg-accent hover:text-on-accent text-[10px] text-soft flex items-center gap-1 transition-colors cursor-pointer"
                 >
                   {copiedId === `${selectedMarker.id}-xyz` ? (
                     <Check className="w-3 h-3" />
@@ -1752,7 +1764,7 @@ export function TacticalMap({
                 <button
                   type="button"
                   onClick={() => copyCoords(selectedMarker, true)}
-                  className="px-2 py-1 rounded-md bg-white/[0.06] hover:bg-white hover:text-black text-[10px] text-neutral-200 flex items-center gap-1 transition-colors cursor-pointer"
+                  className="px-2 py-1 rounded-md bg-ink/[0.06] hover:bg-accent hover:text-on-accent text-[10px] text-soft flex items-center gap-1 transition-colors cursor-pointer"
                 >
                   {copiedId === `${selectedMarker.id}-tp` ? (
                     <Check className="w-3 h-3" />
@@ -1765,7 +1777,7 @@ export function TacticalMap({
             </div>
 
             {canModifySelected && (
-              <div className="flex items-center gap-2 pt-2 border-t border-white/[0.08]">
+              <div className="flex items-center gap-2 pt-2 border-t border-ink/[0.08]">
                 <button
                   type="button"
                   onClick={() => openEditMarkerModal(selectedMarker)}
@@ -1776,7 +1788,7 @@ export function TacticalMap({
                 <button
                   type="button"
                   onClick={() => handleDeleteMarker(selectedMarker)}
-                  className="btn-secondary py-1.5 px-3 text-xs font-mono text-neutral-300 hover:text-white cursor-pointer"
+                  className="btn-secondary py-1.5 px-3 text-xs font-mono text-soft hover:text-ink cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -1793,27 +1805,27 @@ export function TacticalMap({
             onSubmit={handleSaveMarker}
             className="panel-elevated w-full max-w-md p-6 space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
-              <h2 className="text-xs font-mono uppercase tracking-[0.16em] text-white">
+            <div className="flex items-center justify-between border-b border-ink/[0.08] pb-3">
+              <h2 className="text-xs font-mono uppercase tracking-[0.16em] text-ink">
                 {editingMarkerId ? 'Редактирование метки' : 'Новая тактическая метка'}
               </h2>
               <button
                 type="button"
                 onClick={() => setEditorOpen(false)}
-                className="text-neutral-400 hover:text-white cursor-pointer"
+                className="text-muted hover:text-ink cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {formError && (
-              <div className="p-2.5 rounded-lg bg-white/[0.06] border border-white/20 text-xs text-white">
+              <div className="p-2.5 rounded-lg bg-ink/[0.06] border border-ink/20 text-xs text-ink">
                 {formError}
               </div>
             )}
 
             <div>
-              <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+              <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                 Название метки
               </label>
               <input
@@ -1828,7 +1840,7 @@ export function TacticalMap({
 
             <div className="grid grid-cols-2 gap-3">
               <div className="min-w-0">
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                   Категория
                 </label>
                 <CustomSelect
@@ -1841,7 +1853,7 @@ export function TacticalMap({
                 />
               </div>
               <div className="min-w-0">
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                   Видимость
                 </label>
                 <CustomSelect
@@ -1863,7 +1875,7 @@ export function TacticalMap({
 
             <div className="grid grid-cols-3 gap-2.5">
               <div>
-                <label className="block text-[10px] font-mono uppercase text-neutral-400 mb-1">
+                <label className="block text-[10px] font-mono uppercase text-muted mb-1">
                   X
                 </label>
                 <input
@@ -1875,7 +1887,7 @@ export function TacticalMap({
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-mono uppercase text-neutral-400 mb-1">
+                <label className="block text-[10px] font-mono uppercase text-muted mb-1">
                   Y
                 </label>
                 <input
@@ -1887,7 +1899,7 @@ export function TacticalMap({
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-mono uppercase text-neutral-400 mb-1">
+                <label className="block text-[10px] font-mono uppercase text-muted mb-1">
                   Z
                 </label>
                 <input
@@ -1901,7 +1913,7 @@ export function TacticalMap({
             </div>
 
             <div>
-              <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1.5">
+              <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1.5">
                 Цвет фишки
               </label>
               <div className="flex flex-wrap items-center gap-2">
@@ -1915,8 +1927,8 @@ export function TacticalMap({
                       onClick={() => setFormColor(c.hex)}
                       className={`p-1 rounded-lg border transition-all cursor-pointer ${
                         active
-                          ? 'border-white bg-white/10 scale-110'
-                          : 'border-white/10 hover:border-white/30 bg-white/[0.02]'
+                          ? 'border-accent bg-ink/10 scale-110'
+                          : 'border-ink/10 hover:border-ink/30 bg-ink/[0.02]'
                       }`}
                     >
                       <svg viewBox="0 0 100 114" className="w-6 h-7 block">
@@ -1935,7 +1947,7 @@ export function TacticalMap({
             </div>
 
             <div>
-              <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1">
+              <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                 Описание
               </label>
               <textarea
@@ -1946,7 +1958,7 @@ export function TacticalMap({
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-white/[0.08]">
+            <div className="flex justify-end gap-2 pt-2 border-t border-ink/[0.08]">
               <button
                 type="button"
                 onClick={() => setEditorOpen(false)}
@@ -1977,33 +1989,33 @@ export function TacticalMap({
           }}
           className="w-72 panel-elevated p-3.5 space-y-3 shadow-[0_24px_64px_rgba(0,0,0,0.9)]"
         >
-          <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
+          <div className="flex items-center justify-between border-b border-ink/[0.08] pb-2">
             <div>
-              <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-white">
+              <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-ink">
                 Временная точка
               </div>
-              <div className="text-[10px] font-mono text-neutral-500">
+              <div className="text-[10px] font-mono text-muted">
                 X: {pingMenu.mcX} / Z: {pingMenu.mcZ}
               </div>
             </div>
             <button
               type="button"
               onClick={() => setPingMenu(null)}
-              className="text-neutral-400 hover:text-white cursor-pointer"
+              className="text-muted hover:text-ink cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
 
           {pingError && (
-            <div className="p-2 rounded-lg bg-white/[0.06] border border-white/20 text-[11px] text-white">
+            <div className="p-2 rounded-lg bg-ink/[0.06] border border-ink/20 text-[11px] text-ink">
               {pingError}
             </div>
           )}
 
           {/* Duration Pills */}
           <div className="space-y-1">
-            <div className="text-[10px] font-mono uppercase text-neutral-500">
+            <div className="text-[10px] font-mono uppercase text-muted">
               Длительность
             </div>
             <div className="grid grid-cols-5 gap-1">
@@ -2016,8 +2028,8 @@ export function TacticalMap({
                     onClick={() => setPingDuration(d.seconds)}
                     className={`py-1 rounded-md text-[11px] font-mono transition-colors cursor-pointer ${
                       active
-                        ? 'bg-white text-black font-semibold'
-                        : 'bg-white/[0.05] text-neutral-300 hover:bg-white/[0.12]'
+                        ? 'bg-accent text-on-accent font-semibold'
+                        : 'bg-ink/[0.05] text-soft hover:bg-ink/[0.12]'
                     }`}
                   >
                     {d.label}
@@ -2034,7 +2046,7 @@ export function TacticalMap({
                 key={preset}
                 type="button"
                 onClick={() => void sendTempPing(preset)}
-                className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white hover:text-black border border-white/[0.09] text-left text-xs text-neutral-200 transition-colors truncate cursor-pointer"
+                className="px-2.5 py-1.5 rounded-lg bg-ink/[0.04] hover:bg-accent hover:text-on-accent border border-ink/[0.09] text-left text-xs text-soft transition-colors truncate cursor-pointer"
               >
                 {preset}
               </button>
@@ -2047,7 +2059,7 @@ export function TacticalMap({
               e.preventDefault();
               void sendTempPing(customPingText);
             }}
-            className="flex gap-1.5 pt-1 border-t border-white/[0.08]"
+            className="flex gap-1.5 pt-1 border-t border-ink/[0.08]"
           >
             <input
               type="text"

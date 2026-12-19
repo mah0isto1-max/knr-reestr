@@ -32,15 +32,15 @@ const STATUS_META: Record<
 > = {
   pending: {
     label: 'На рассмотрении',
-    pillClass: 'border-white/25 bg-white/[0.06] text-neutral-200',
+    pillClass: 'border-wait/25 bg-wait/10 text-wait',
   },
   approved: {
     label: 'Одобрено',
-    pillClass: 'border-white bg-white text-black font-medium',
+    pillClass: 'border-good/25 bg-good/10 text-good font-medium',
   },
   rejected: {
     label: 'Отклонено',
-    pillClass: 'border-white/10 bg-white/[0.02] text-neutral-500 line-through',
+    pillClass: 'border-bad/25 bg-bad/10 text-bad',
   },
 };
 
@@ -368,15 +368,13 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
     <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-10 space-y-6">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-2">
-          <div className="mono-pill">
-            <Layers className="w-3 h-3" />
-            Проекты и гранты КНР
+          <div className="eyebrow">Финансирование проектов
           </div>
-          <h1 className="text-3xl md:text-4xl font-medium tracking-[-0.03em] text-white">
+          <h1 className="text-3xl md:text-4xl font-medium tracking-[-0.03em] text-ink">
             Гранты
           </h1>
-          <p className="text-sm text-neutral-400 max-w-2xl">
-            Подача заявок на финансирование, ресурсы и одобрение проектов Картонной Народной Республики.
+          <p className="text-sm text-muted max-w-2xl">
+            Подайте заявку на ресурсы и следите за решением командования.
           </p>
         </div>
 
@@ -409,14 +407,14 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
                 onClick={() => setStatusFilter(tab.key)}
                 className={`px-3.5 py-1.5 rounded-full text-xs transition-all cursor-pointer inline-flex items-center gap-2 ${
                   active
-                    ? 'bg-white text-black font-medium'
-                    : 'bg-white/[0.04] text-neutral-400 hover:text-white hover:bg-white/[0.08]'
+                    ? 'bg-accent text-on-accent font-medium'
+                    : 'bg-ink/[0.04] text-muted hover:text-ink hover:bg-ink/[0.08]'
                 }`}
               >
                 <span>{tab.label}</span>
                 <span
                   className={`font-mono text-[11px] ${
-                    active ? 'text-black/70' : 'text-neutral-500'
+                    active ? 'text-on-accent/70' : 'text-muted'
                   }`}
                 >
                   {tab.count}
@@ -427,7 +425,7 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
         </div>
 
         <div className="relative w-full lg:w-72">
-          <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={query}
@@ -440,12 +438,15 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
 
       {/* Cards Grid */}
       {filtered.length === 0 ? (
-        <div className="panel p-12 text-center space-y-3">
-          <p className="text-sm text-neutral-400">
-            {grants.length === 0
-              ? 'Заявок на гранты пока нет. Подайте первый проект.'
-              : 'По выбранным фильтрам проекты не найдены.'}
-          </p>
+        <div className="panel empty-state">
+          <Layers />
+          <p>{grants.length === 0 ? 'Заявок на гранты пока нет' : 'Проекты не найдены'}</p>
+          {(query || statusFilter !== 'all') && (
+            <button type="button" className="text-accent hover:underline"
+              onClick={() => { setStatusFilter('all'); setQuery(''); }}>
+              Сбросить фильтры
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -459,14 +460,14 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
             return (
               <div
                 key={grant.id}
-                className="panel overflow-hidden flex flex-col justify-between transition-colors hover:border-white/[0.18]"
+                className="panel overflow-hidden flex flex-col justify-between transition-colors hover:border-ink/[0.18]"
               >
                 <div>
                   {images.length > 0 && (
                     <button
                       type="button"
                       onClick={() => setLightbox({ images, index: 0 })}
-                      className="relative w-full aspect-video bg-black/60 border-b border-white/[0.08] overflow-hidden block group cursor-pointer"
+                      className="relative w-full aspect-video bg-black/60 border-b border-ink/[0.08] overflow-hidden block group cursor-pointer"
                     >
                       <img
                         src={images[0]}
@@ -474,7 +475,7 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
                         className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.02]"
                       />
                       {images.length > 1 && (
-                        <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/80 border border-white/15 text-[11px] font-mono text-neutral-200">
+                        <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/80 border border-white/15 text-[11px] font-mono text-white">
                           +{images.length - 1} фото
                         </span>
                       )}
@@ -488,44 +489,44 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
                       >
                         {meta.label}
                       </span>
-                      <span className="text-[11px] font-mono text-neutral-500">
+                      <span className="text-[11px] font-mono text-muted">
                         {formatDate(grant.created_at)}
                       </span>
                     </div>
 
-                    <h2 className="text-lg font-medium text-white tracking-[-0.01em] leading-snug">
+                    <h2 className="text-lg font-medium text-ink tracking-[-0.01em] leading-snug">
                       {grant.title}
                     </h2>
 
                     {grant.summary && (
-                      <p className="text-sm text-neutral-300 leading-relaxed line-clamp-3">
+                      <p className="text-sm text-soft leading-relaxed line-clamp-3">
                         {grant.summary}
                       </p>
                     )}
 
                     {!grant.summary && grant.description && (
-                      <p className="text-sm text-neutral-400 leading-relaxed line-clamp-3">
+                      <p className="text-sm text-muted leading-relaxed line-clamp-3">
                         {grant.description}
                       </p>
                     )}
 
                     {grant.requested_resources && (
-                      <div className="pt-2 border-t border-white/[0.06]">
-                        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500 mb-1">
+                      <div className="pt-2 border-t border-ink/[0.06]">
+                        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                           Запрашиваемые ресурсы
                         </div>
-                        <p className="text-xs text-neutral-300 line-clamp-2">
+                        <p className="text-xs text-soft line-clamp-2">
                           {grant.requested_resources}
                         </p>
                       </div>
                     )}
 
                     {grant.review_comment && (
-                      <div className="pt-2 border-t border-white/[0.06]">
-                        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500 mb-1">
+                      <div className="pt-2 border-t border-ink/[0.06]">
+                        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
                           Резолюция
                         </div>
-                        <p className="text-xs text-neutral-300 line-clamp-2">
+                        <p className="text-xs text-soft line-clamp-2">
                           {grant.review_comment}
                         </p>
                       </div>
@@ -533,9 +534,9 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
                   </div>
                 </div>
 
-                <div className="px-5 py-3.5 border-t border-white/[0.07] bg-white/[0.015] flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs text-neutral-400 min-w-0">
-                    <User className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
+                <div className="px-5 py-3.5 border-t border-ink/[0.07] bg-ink/[0.015] flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs text-muted min-w-0">
+                    <User className="w-3.5 h-3.5 text-muted shrink-0" />
                     <span className="truncate">{authorName}</span>
                   </div>
 
@@ -575,7 +576,7 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
                         type="button"
                         onClick={() => requestDelete(grant)}
                         title="Удалить"
-                        className="btn-secondary p-1.5 text-neutral-400 hover:text-white cursor-pointer"
+                        className="btn-secondary p-1.5 text-muted hover:text-ink cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -598,30 +599,30 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
         >
           <form
             onSubmit={handleSubmit}
-            className="panel-elevated w-full max-w-2xl my-6 p-6 space-y-5 shadow-[0_30px_80px_rgba(0,0,0,0.9)]"
+            className="panel-elevated w-full max-w-2xl my-6 p-6 space-y-5"
           >
-            <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
-              <h2 className="text-sm font-mono uppercase tracking-[0.14em] text-white">
+            <div className="flex items-center justify-between gap-3 pb-3 border-b border-ink/[0.08]">
+              <h2 className="text-sm font-mono uppercase tracking-[0.14em] text-ink">
                 Заявка на грант
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="text-neutral-500 hover:text-white p-1 transition-colors cursor-pointer"
+                className="text-muted hover:text-ink p-1 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {error && (
-              <div className="p-3 rounded-xl border border-white/20 bg-white/[0.05] text-xs text-white">
+              <div className="p-3 rounded-xl border border-ink/20 bg-ink/[0.05] text-xs text-ink">
                 {error}
               </div>
             )}
 
             <div className="space-y-4">
               <div>
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1.5">
+                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1.5">
                   Название проекта *
                 </label>
                 <input
@@ -635,7 +636,7 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
               </div>
 
               <div>
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1.5">
+                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1.5">
                   Краткая суть
                 </label>
                 <input
@@ -648,7 +649,7 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
               </div>
 
               <div>
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1.5">
+                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1.5">
                   Подробное описание
                 </label>
                 <textarea
@@ -661,7 +662,7 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
               </div>
 
               <div>
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400 mb-1.5">
+                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1.5">
                   Запрашиваемые ресурсы
                 </label>
                 <textarea
@@ -674,7 +675,7 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
               </div>
 
               <div className="space-y-2.5">
-                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400">
+                <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted">
                   Изображения проекта
                 </label>
 
@@ -718,7 +719,7 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
                     {imageUrls.map((url, idx) => (
                       <div
                         key={`${url}-${idx}`}
-                        className="relative aspect-video rounded-xl border border-white/10 bg-black/60 overflow-hidden group"
+                        className="relative aspect-video rounded-xl border border-ink/10 bg-black/60 overflow-hidden group"
                       >
                         <img
                           src={url}
@@ -741,7 +742,7 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-white/[0.08]">
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-ink/[0.08]">
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
@@ -782,8 +783,8 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
               canDeleteAny || (actor?.id && viewingGrant.submitted_by === actor.id);
 
             return (
-              <div className="panel-elevated w-full max-w-3xl my-6 p-6 space-y-6 shadow-[0_30px_80px_rgba(0,0,0,0.9)]">
-                <div className="flex items-start justify-between gap-4 pb-4 border-b border-white/[0.08]">
+              <div className="panel-elevated w-full max-w-3xl my-6 p-6 space-y-6">
+                <div className="flex items-start justify-between gap-4 pb-4 border-b border-ink/[0.08]">
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
@@ -791,19 +792,19 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
                       >
                         {meta.label}
                       </span>
-                      <span className="text-xs font-mono text-neutral-500">
+                      <span className="text-xs font-mono text-muted">
                         {formatDate(viewingGrant.created_at)}
                       </span>
-                      <span className="text-xs text-neutral-400">• Автор: {authorName}</span>
+                      <span className="text-xs text-muted">• Автор: {authorName}</span>
                     </div>
-                    <h2 className="text-2xl font-medium text-white tracking-[-0.02em]">
+                    <h2 className="text-2xl font-medium text-ink tracking-[-0.02em]">
                       {viewingGrant.title}
                     </h2>
                   </div>
                   <button
                     type="button"
                     onClick={() => setViewingGrant(null)}
-                    className="text-neutral-500 hover:text-white p-1 transition-colors cursor-pointer"
+                    className="text-muted hover:text-ink p-1 transition-colors cursor-pointer"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -814,7 +815,7 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
                     <button
                       type="button"
                       onClick={() => setLightbox({ images, index: 0 })}
-                      className="w-full max-h-[420px] rounded-xl border border-white/10 bg-black/60 overflow-hidden flex items-center justify-center cursor-pointer"
+                      className="w-full max-h-[420px] rounded-xl border border-ink/10 bg-black/60 overflow-hidden flex items-center justify-center cursor-pointer"
                     >
                       <img
                         src={images[0]}
@@ -829,7 +830,7 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
                             key={`${url}-${i}`}
                             type="button"
                             onClick={() => setLightbox({ images, index: i })}
-                            className="aspect-video rounded-lg border border-white/10 bg-black/60 overflow-hidden hover:border-white/30 transition-colors cursor-pointer"
+                            className="aspect-video rounded-lg border border-ink/10 bg-black/60 overflow-hidden hover:border-ink/30 transition-colors cursor-pointer"
                           >
                             <img
                               src={url}
@@ -845,10 +846,10 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
 
                 {viewingGrant.summary && (
                   <div className="space-y-1.5">
-                    <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500">
+                    <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-muted">
                       Краткая суть
                     </div>
-                    <p className="text-sm text-neutral-200 leading-relaxed">
+                    <p className="text-sm text-soft leading-relaxed">
                       {viewingGrant.summary}
                     </p>
                   </div>
@@ -856,46 +857,46 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
 
                 {viewingGrant.description && (
                   <div className="space-y-1.5">
-                    <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500">
+                    <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-muted">
                       Описание проекта
                     </div>
-                    <p className="text-sm text-neutral-300 leading-relaxed whitespace-pre-wrap">
+                    <p className="text-sm text-soft leading-relaxed whitespace-pre-wrap">
                       {viewingGrant.description}
                     </p>
                   </div>
                 )}
 
                 {viewingGrant.requested_resources && (
-                  <div className="p-4 rounded-xl border border-white/[0.08] bg-white/[0.02] space-y-1.5">
-                    <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500">
+                  <div className="p-4 rounded-xl border border-ink/[0.08] bg-ink/[0.02] space-y-1.5">
+                    <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-muted">
                       Запрашиваемые ресурсы
                     </div>
-                    <p className="text-sm text-neutral-200 whitespace-pre-wrap">
+                    <p className="text-sm text-soft whitespace-pre-wrap">
                       {viewingGrant.requested_resources}
                     </p>
                   </div>
                 )}
 
                 {(viewingGrant.review_comment || reviewerName) && (
-                  <div className="p-4 rounded-xl border border-white/[0.1] bg-white/[0.03] space-y-1.5">
-                    <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-400">
+                  <div className="p-4 rounded-xl border border-ink/[0.1] bg-ink/[0.03] space-y-1.5">
+                    <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-muted">
                       Решение комиссии {reviewerName ? `• ${reviewerName}` : ''}
                     </div>
                     {viewingGrant.review_comment && (
-                      <p className="text-sm text-neutral-200 whitespace-pre-wrap">
+                      <p className="text-sm text-soft whitespace-pre-wrap">
                         {viewingGrant.review_comment}
                       </p>
                     )}
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-white/[0.08]">
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-ink/[0.08]">
                   <div>
                     {canDelete && (
                       <button
                         type="button"
                         onClick={() => requestDelete(viewingGrant)}
-                        className="btn-secondary px-3.5 py-2 text-xs inline-flex items-center gap-1.5 text-neutral-400 hover:text-white cursor-pointer"
+                        className="btn-secondary px-3.5 py-2 text-xs inline-flex items-center gap-1.5 text-muted hover:text-ink cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         Удалить
@@ -994,7 +995,7 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
               className="max-w-full max-h-[82vh] object-contain rounded-lg"
             />
             {lightbox.images.length > 1 && (
-              <div className="text-xs font-mono text-neutral-400">
+              <div className="text-xs font-mono text-neutral-300">
                 {lightbox.index + 1} / {lightbox.images.length}
               </div>
             )}

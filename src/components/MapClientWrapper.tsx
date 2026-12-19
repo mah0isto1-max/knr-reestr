@@ -8,7 +8,7 @@ const TacticalMapDynamic = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="h-[calc(100dvh-73px)] flex items-center justify-center bg-[#070708] font-mono text-xs text-neutral-400">
+      <div className="h-[calc(100dvh-73px)] flex items-center justify-center bg-base font-mono text-xs text-muted">
         Загрузка тактической карты КНР...
       </div>
     ),
