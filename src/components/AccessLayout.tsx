@@ -1,3 +1,4 @@
+import { OutpostScene } from './OutpostScene';
 import { KnrBoxLogo } from './Icons';
 import { ThemePicker } from './ThemePicker';
 
@@ -5,6 +6,7 @@ export function AccessLayout({ children }: { children: React.ReactNode }) {
   return (
     <main className="access">
       <div className="outpost">
+        <OutpostScene />
         <div className="brand">
           <KnrBoxLogo className="size-10" /> КНР Реестр
         </div>

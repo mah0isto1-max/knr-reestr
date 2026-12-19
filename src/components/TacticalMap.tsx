@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import L from 'leaflet';
+import { motionEnabled } from '@/lib/themes';
 import {
   Crosshair,
   ChevronDown,
@@ -1126,7 +1127,7 @@ export function TacticalMap({
     if (target) {
       focusedOnceRef.current = focusMarkerId;
       setSelectedMarker(target);
-      mapRef.current.panTo(mcToLatLng(target.coord_x, target.coord_z), { animate: true });
+      mapRef.current.panTo(mcToLatLng(target.coord_x, target.coord_z), { animate: motionEnabled() });
     }
   }, [focusMarkerId, permanentMarkers]);
 
@@ -1262,7 +1263,7 @@ export function TacticalMap({
           setSelectedMarker(created);
           // Pan gently to the new marker WITHOUT over-zooming into empty void!
           mapRef.current?.panTo(mcToLatLng(created.coord_x, created.coord_z), {
-            animate: true,
+            animate: motionEnabled(),
           });
         }
       }
@@ -1303,7 +1304,7 @@ export function TacticalMap({
   function panToMarker(m: MapMarker) {
     setPanelOpen(false);
     setSelectedMarker(m);
-    mapRef.current?.panTo(mcToLatLng(m.coord_x, m.coord_z), { animate: true });
+    mapRef.current?.panTo(mcToLatLng(m.coord_x, m.coord_z), { animate: motionEnabled() });
   }
 
   const canModifySelected =

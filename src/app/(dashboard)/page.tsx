@@ -1,3 +1,5 @@
+import { OutpostScene } from '@/components/OutpostScene';
+import { MetricDial } from '@/components/MetricDial';
 import Link from 'next/link';
 import { ArrowUpRight, Users, Network, MapPinned, Truck, Map } from 'lucide-react';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
@@ -78,6 +80,7 @@ export default async function DashboardHomePage() {
   return (
     <div className="hq max-w-7xl w-full mx-auto px-4 sm:px-6 py-10 space-y-6">
       <section className="hq-banner panel">
+        <OutpostScene />
         <div className="eyebrow">Оперативная сводка</div>
         <h1>Штаб КНР</h1>
         <div className="flex gap-2 flex-wrap">
@@ -105,6 +108,7 @@ export default async function DashboardHomePage() {
           <div className="flex items-baseline gap-2.5">
             <span className="text-4xl font-light font-mono text-ink">{activePersonnel}</span>
             <span className="text-sm font-mono text-muted">/ {totalPersonnel}</span>
+            <MetricDial percent={activePct} />
           </div>
           <div className="text-xs text-muted font-mono">{activePct}% на активной службе</div>
         </Link>
@@ -125,6 +129,7 @@ export default async function DashboardHomePage() {
             <span className="text-sm font-mono text-muted">
               ({assignedCount}/{totalCapacity})
             </span>
+            <MetricDial percent={fillPct} />
           </div>
           <div className="text-xs text-muted font-mono">Формирований: {formations.length}</div>
         </Link>
@@ -143,6 +148,7 @@ export default async function DashboardHomePage() {
           <div className="flex items-baseline gap-2.5">
             <span className="text-4xl font-light font-mono text-ink">{operationalVehicles}</span>
             <span className="text-sm font-mono text-muted">/ {totalVehicles}</span>
+            <MetricDial percent={opPct} />
           </div>
           <div className="text-xs text-muted font-mono">
             Испытания: {trialsVehicles} · Дефект: {defectVehicles}
@@ -159,6 +165,7 @@ export default async function DashboardHomePage() {
           </div>
           <div className="flex items-baseline gap-2.5">
             <span className="text-4xl font-light font-mono text-ink">{markerList.length}</span>
+            <MetricDial />
           </div>
           <div className="text-xs text-muted font-mono">
             Базы: {markerList.filter((m) => m.category === 'base').length}
@@ -201,7 +208,7 @@ export default async function DashboardHomePage() {
                 <div key={bar.type} className="flex flex-col items-center gap-2 h-44 justify-end">
                   <span className="text-xs font-mono text-soft">{bar.val}</span>
                   <div
-                    className={`w-full rounded-lg border ${
+                    className={`fleet-bar w-full rounded-lg border ${
                       bar.solid ? 'bg-accent border-accent' : 'mono-hatch border-ink/15'
                     }`}
                     style={{

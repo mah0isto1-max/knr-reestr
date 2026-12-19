@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { motionEnabled } from '@/lib/themes';
 import Link from 'next/link';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Crown } from 'lucide-react';
 import {
@@ -23,35 +24,16 @@ function useCarouselPage(
 ) {
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const [page, setPage] = useState(0);
-  const [fading, setFading] = useState(false);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const transitionTo = (computeNext: (prev: number) => number) => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
-    setFading(true);
-    timeoutRef.current = setTimeout(() => {
-      setPage((prev) => computeNext(prev));
-      setFading(false);
-      timeoutRef.current = null;
-    }, 200);
-  };
+  const card = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!autoRotateMs || totalPages <= 1 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!autoRotateMs || totalPages <= 1) return;
     const id = setInterval(() => {
-      transitionTo((prev) => (prev + 1) % totalPages);
+      if (!motionEnabled() || document.hidden || card.current?.matches(':hover, :focus-within')) return;
+      setPage(prev => (prev + 1) % totalPages);
     }, autoRotateMs);
     return () => clearInterval(id);
-  }, [totalPages, autoRotateMs]);
+  }, [totalPages, autoRotateMs, page]);
 
   const safePage = page % totalPages;
   const start = safePage * pageSize;
@@ -60,9 +42,9 @@ function useCarouselPage(
     page: safePage,
     totalPages,
     start,
-    fading,
-    next: () => transitionTo((p) => (p + 1) % totalPages),
-    prev: () => transitionTo((p) => (p - 1 + totalPages) % totalPages),
+    card,
+    next: () => setPage((p) => (p + 1) % totalPages),
+    prev: () => setPage((p) => (p - 1 + totalPages) % totalPages),
   };
 }
 
@@ -142,9 +124,9 @@ export function RotatingFormationsCard({
       ) : (
         <div
           key={pager.page}
-          className={`space-y-3.5 transition-all duration-300 ease-out knr-rotate-in ${
+          className={`space-y-3.5 knr-rotate-in ${
             pager.totalPages > 1 ? 'min-h-[340px]' : ''
-          } ${pager.fading ? 'opacity-0 translate-y-1.5' : 'opacity-100 translate-y-0'}`}
+          }`}
         >
           {visible.map((f) => {
             const members = profiles.filter((p) => p.formation_id === f.id);
@@ -175,7 +157,7 @@ export function RotatingFormationsCard({
 
                 <div className="h-1.5 w-full rounded-full bg-ink/[0.06] overflow-hidden">
                   <div
-                    className="h-full bg-accent rounded-full transition-all"
+                    className="fill-bar h-full bg-accent rounded-full transition-all"
                     style={{ width: `${ratio}%` }}
                   />
                 </div>
@@ -240,7 +222,7 @@ export function RotatingVehiclesCard({
   const visible = getPageSlice(vehicles, pager.start, 2);
 
   return (
-    <div className="panel p-6 lg:col-span-7 space-y-5 flex flex-col">
+    <div ref={pager.card} className="panel p-6 lg:col-span-7 space-y-5 flex flex-col">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-muted">
           Состояние техники
@@ -262,7 +244,7 @@ export function RotatingVehiclesCard({
       </div>
 
       <div className="space-y-3">
-        <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-ink/10">
+        <div className="fill-bar flex h-2.5 w-full overflow-hidden rounded-full bg-ink/10">
           {vehicles.length > 0 && (
             <>
               <div className="bg-good" style={{ width: `${100 * operationalVehicles / vehicles.length}%` }} />
@@ -283,7 +265,6 @@ export function RotatingVehiclesCard({
         </div>
       </div>
 
-      {/* Max 2 Vehicles Rotating Smoothly — Fixed Min Height Prevents Any Layout Shift */}
       <div className="flex-1 min-h-[160px]">
         {vehicles.length === 0 ? (
           <div className="text-xs font-mono text-muted py-8 text-center">
@@ -292,9 +273,7 @@ export function RotatingVehiclesCard({
         ) : (
           <div
             key={pager.page}
-            className={`space-y-3 transition-all duration-300 ease-out knr-rotate-in ${
-              pager.fading ? 'opacity-0 translate-y-1.5' : 'opacity-100 translate-y-0'
-            }`}
+            className="space-y-3 knr-rotate-in"
           >
             {visible.map((v, idx) => {
               const st =
@@ -402,9 +381,9 @@ export function RotatingMarkersCard({
       ) : (
         <div
           key={pager.page}
-          className={`divide-y divide-ink/[0.06] transition-all duration-300 ease-out knr-rotate-in ${
+          className={`divide-y divide-ink/[0.06] knr-rotate-in ${
             pager.totalPages > 1 ? 'min-h-[430px]' : ''
-          } ${pager.fading ? 'opacity-0 translate-y-1.5' : 'opacity-100 translate-y-0'}`}
+          }`}
         >
           {visible.map((m) => {
             const cat =
@@ -489,9 +468,9 @@ export function RotatingAwardsCard({
       ) : (
         <div
           key={pager.page}
-          className={`space-y-3 transition-all duration-300 ease-out knr-rotate-in ${
+          className={`space-y-3 knr-rotate-in ${
             pager.totalPages > 1 ? 'min-h-[430px]' : ''
-          } ${pager.fading ? 'opacity-0 translate-y-1.5' : 'opacity-100 translate-y-0'}`}
+          }`}
         >
           {visible.map((a) => {
             const prof = Array.isArray(a.profile) ? a.profile[0] : a.profile;

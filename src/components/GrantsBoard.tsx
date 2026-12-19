@@ -460,7 +460,7 @@ export function GrantsBoard({ initialGrants }: GrantsBoardProps) {
             return (
               <div
                 key={grant.id}
-                className="panel overflow-hidden flex flex-col justify-between transition-colors hover:border-ink/[0.18]"
+                className="registry-card panel overflow-hidden flex flex-col justify-between transition-colors hover:border-ink/[0.18]"
               >
                 <div>
                   {images.length > 0 && (

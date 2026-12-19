@@ -6,10 +6,21 @@ export const themes = [
 ] as const;
 
 export const themeKey = 'knr.theme';
+export const motionKey = 'knr.motion';
+export const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
+
+export function motionEnabled() {
+  return (
+    document.documentElement.dataset.motion !== 'off' &&
+    !window.matchMedia(reducedMotionQuery).matches
+  );
+}
+
 export const defaultTheme = themes[0].id;
 
 // This script contains only build-time constants. Apply the palette before the first paint.
 export const initTheme = `try {
+  if (localStorage.getItem('${motionKey}') === 'off') document.documentElement.dataset.motion = 'off';
   const theme = localStorage.getItem('${themeKey}');
   if (${JSON.stringify(themes.map(({ id }) => id))}.includes(theme))
     document.documentElement.dataset.theme = theme;

@@ -770,7 +770,7 @@ export function TransportRegistry({
                 return (
                   <div
                     key={v.id}
-                    className="panel overflow-hidden flex flex-col hover:border-ink/20 transition-colors"
+                    className="registry-card panel overflow-hidden flex flex-col hover:border-ink/20 transition-colors"
                   >
                     <div className="h-52 bg-base border-b border-ink/[0.08] relative flex items-center justify-center overflow-hidden mono-hatch-subtle w-full group">
                       <button

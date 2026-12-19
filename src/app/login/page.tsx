@@ -9,6 +9,8 @@ import {
   Eye,
   EyeOff,
   LockKeyhole,
+  LoaderCircle,
+  Fingerprint,
   UserRound,
 } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
@@ -152,6 +154,9 @@ export default function LoginPage() {
 
   return (
     <AccessLayout>
+      <div className="access-emblem" aria-hidden="true">
+        <Fingerprint size={31} strokeWidth={1.6} />
+      </div>
       <h1>{mode === 'login' ? 'Вход в систему' : 'Первый запуск'}</h1>
       <p className="access-subtitle">
         {mode === 'login'
@@ -177,7 +182,7 @@ export default function LoginPage() {
       )}
 
       {mode === 'login' ? (
-        <form onSubmit={handleLogin} className="sign-in">
+        <form key="login" onSubmit={handleLogin} className="sign-in">
           <label htmlFor="login">Логин</label>
           <div className="credential">
             <UserRound size={18} />
@@ -215,7 +220,15 @@ export default function LoginPage() {
             </button>
           </div>
           <button type="submit" disabled={busy || !configured} className="btn-primary">
-            {loading ? 'Проверка допуска…' : 'Войти'} <ArrowRight size={18} />
+            {loading ? (
+              <>
+                Проверка допуска… <LoaderCircle className="animate-spin" size={18} />
+              </>
+            ) : (
+              <>
+                Войти <ArrowRight size={18} />
+              </>
+            )}
           </button>
           <div className="separator">или</div>
           <button
@@ -232,7 +245,7 @@ export default function LoginPage() {
           <p>Впервые здесь? Войдите через Discord, чтобы подать заявку на доступ.</p>
         </form>
       ) : (
-        <form onSubmit={handleBootstrap} className="space-y-3.5">
+        <form key="bootstrap" onSubmit={handleBootstrap} className="space-y-3.5">
           <div>
             <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
               BOOTSTRAP_SECRET
