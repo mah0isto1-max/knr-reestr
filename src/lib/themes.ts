@@ -2,7 +2,15 @@ export const themes = [
   { id: 'sunset', name: 'Закат' },
   { id: 'polar', name: 'Полярная ночь' },
   { id: 'taiga', name: 'Тайга' },
+  { id: 'amethyst', name: 'Аметист' },
+  { id: 'ruby', name: 'Рубин' },
+  { id: 'ocean', name: 'Океан' },
+  { id: 'amber', name: 'Янтарь' },
+  { id: 'graphite', name: 'Графит' },
   { id: 'day', name: 'Светлая' },
+  { id: 'sakura', name: 'Сакура' },
+  { id: 'sand', name: 'Песчаник' },
+  { id: 'mint', name: 'Мята' },
 ] as const;
 
 export const themeKey = 'knr.theme';

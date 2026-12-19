@@ -3,6 +3,9 @@ export function OutpostScene() {
   return (
     <div className="scene-crop" aria-hidden="true">
       <div className="scene-art">
+        <div className="cloud-bank cloud-high" />
+        <div className="cloud-bank cloud-middle" />
+        <div className="cloud-bank cloud-east" />
         <svg viewBox="0 0 1254 1254" focusable="false">
           <g className="flight" fill="#182033" shapeRendering="crispEdges">
             {[
@@ -23,9 +26,15 @@ export function OutpostScene() {
             ))}
           </g>
           <g className="beacons">
-            <circle cx="861" cy="32" r="5" />
-            <circle cx="917" cy="166" r="4" />
-            <circle cx="555" cy="242" r="4" />
+            <circle cx="861" cy="33" r="3.5" />
+            <circle cx="858" cy="87" r="3" />
+            <circle cx="917" cy="165" r="3" />
+            <circle cx="914" cy="222" r="2.5" />
+            <circle cx="556" cy="245" r="3" />
+          </g>
+          <g className="stair-light">
+            <rect x="824" y="780" width="15" height="5" fill="#fffdf2" />
+            <path d="M824 786h15l4 22h-23Z" fill="currentColor" opacity=".4" />
           </g>
           <g className="glints" fill="#fff1c0">
             <path d="M120 782h18v3h-18zM171 799h11v3h-11zM119 827h24v3h-24z" />

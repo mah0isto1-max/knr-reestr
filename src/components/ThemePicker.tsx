@@ -116,19 +116,29 @@ export function ThemePicker({ expanded = false }: { expanded?: boolean }) {
       </button>
       {open && (
         <div className="theme-options panel-elevated" role="group" aria-label="Выбор темы">
-          <div className="theme-title">Оформление</div>
-          {themes.map((theme) => (
-            <button
-              key={theme.id}
-              type="button"
-              aria-pressed={selected === theme.id}
-              onClick={() => chooseTheme(theme.id)}
-            >
-              <span data-theme={theme.id} className="swatch" />
-              {theme.name}
-              {selected === theme.id && <Check size={16} className="ml-auto text-accent" />}
-            </button>
-          ))}
+          <div className="theme-title">
+            Оформление <span>{themes.length} тем</span>
+          </div>
+          <div className="theme-grid">
+            {themes.map((theme) => (
+              <button
+                key={theme.id}
+                type="button"
+                data-theme={theme.id}
+                className="theme-tile"
+                aria-pressed={selected === theme.id}
+                onClick={() => chooseTheme(theme.id)}
+              >
+                <span className="theme-preview" aria-hidden="true" />
+                <span className="theme-label">{theme.name}</span>
+                {selected === theme.id && (
+                  <span className="theme-check" aria-hidden="true">
+                    <Check size={14} strokeWidth={3} />
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
           <hr />
           <button
             type="button"

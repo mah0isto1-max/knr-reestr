@@ -17,63 +17,6 @@
   --color-wait: var(--wait);
 }
 
-:root, [data-theme=sunset] {
-  color-scheme: dark;
-  --base: #0e121b;
-  --surface: #161c28;
-  --raised: #1d2534;
-  --ink: #f6f7fc;
-  --soft: #c6cddb;
-  --muted: #9ba7bc;
-  --accent: #ffab74;
-  --on-accent: #2b150a;
-  --good: #65dfb4;
-  --wait: #ffca78;
-  --bad: #ff8c91;
-  --info: #8ec8ff;
-  --signal: #c4a7ff;
-  --art: none;
-}
-[data-theme=polar] {
-  --base: #08131d;
-  --surface: #101f30;
-  --raised: #172c41;
-  --ink: #eef7ff;
-  --soft: #bed7ed;
-  --muted: #95b0c8;
-  --accent: #7dd8ff;
-  --on-accent: #071d32;
-  --art: hue-rotate(201deg) saturate(.8);
-}
-[data-theme=taiga] {
-  --base: #0a1816;
-  --surface: #122622;
-  --raised: #1d332f;
-  --ink: #f0faf5;
-  --soft: #c7dcd4;
-  --muted: #9fb9b0;
-  --accent: #88e5b4;
-  --on-accent: #06291c;
-  --art: hue-rotate(125deg) saturate(.65);
-}
-[data-theme=day] {
-  color-scheme: light;
-  --base: #f0f3f8;
-  --surface: #fff;
-  --raised: #f8fafe;
-  --ink: #172034;
-  --soft: #354562;
-  --muted: #53637a;
-  --accent: #295acd;
-  --on-accent: #fff;
-  --good: #097353;
-  --wait: #985400;
-  --bad: #b4233c;
-  --info: #5045bf;
-  --signal: #8a41ba;
-  --art: none;
-}
-
 html {
   --ease-out: cubic-bezier(.22, 1, .36, 1);
   --line: color-mix(in srgb, var(--ink) 12%, transparent);
@@ -192,34 +135,6 @@ img[src*="mc-heads.net"] { image-rendering: pixelated; }
   .eyebrow::before { content: ""; width: 26px; height: 2px; background: currentColor; }
 }
 
-.theme-control { position: relative; }
-.theme-options {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  z-index: 10;
-  width: 218px;
-  padding: 6px;
-}
-.theme-options button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px;
-  width: 100%;
-  text-align: left;
-  font-size: 14px;
-  border-radius: 10px;
-  color: var(--ink);
-}
-.theme-options button:hover, .theme-options [aria-pressed=true] { background: var(--tint); }
-.swatch {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  border: 1px solid #98a1b475;
-  background: linear-gradient(45deg, var(--surface) 50%, var(--accent) 50%);
-}
 .brand { display: inline-flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 740; letter-spacing: -.045em; white-space: nowrap; }
 .masthead {
   position: sticky;
@@ -265,7 +180,6 @@ img[src*="mc-heads.net"] { image-rendering: pixelated; }
 }
 @media (max-width: 440px) {
   .masthead .brand { font-size: 16px; gap: 4px; }
-  .masthead .theme-options { right: -84px; }
 }
 
 /* Login and access requests */
@@ -333,8 +247,7 @@ img[src*="mc-heads.net"] { image-rendering: pixelated; }
   width: 100%;
 }
 .sign-in .btn-primary { margin-top: 26px; }
-.sign-in .btn-secondary svg { color: #8792ff; }
-[data-theme=day] .sign-in .btn-secondary svg { color: #5865f2; }
+.sign-in .btn-secondary svg { color: var(--discord); }
 .sign-in > p { color: var(--muted); font-size: 13px; line-height: 1.55; text-align: center; max-width: 310px; margin: 18px auto 0; }
 .separator { margin-block: 20px; display: flex; align-items: center; gap: 16px; color: var(--muted); font-size: 13px; }
 .separator::before, .separator::after { content: ""; flex: 1; height: 1px; background: var(--line); }

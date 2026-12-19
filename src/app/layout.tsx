@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import { initTheme } from '@/lib/themes';
 import './globals.css';
+import './themes.css';
 import './motion.css';
 
 const inter = Inter({
