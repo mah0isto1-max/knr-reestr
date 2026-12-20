@@ -18,19 +18,27 @@ import { SkinEditor, useSkin, type Skin, type SkinState } from './Skin';
 
 import { normalizeRecord, type IdentityRecord as Document, type Character } from '@/lib/knr-id';
 import { AvatarStage } from './AvatarStage';
+import { Citizenship } from './Citizenship';
 import { CharacterSheet, Autograph } from './CharacterSheet';
 const listFields = 'profile_id, serial, issued_at, profile:profiles!inner(minecraft_nick)';
 const documentFields =
-  'profile_id,serial,issued_at,avatar_pose,character_info,profile:profiles!inner(minecraft_nick,joined_at,discord_username,discord_id,secondary_rank)';
+  'profile_id,serial,issued_at,citizenship,submitted_at,decision_note,city_id,registered_at,requested_city_id,review_id,move_note,avatar_pose,character_info,profile:profiles!inner(minecraft_nick,joined_at,discord_username,discord_id,secondary_rank)';
 type Entry = Pick<Document, 'profile_id' | 'serial'> & { profile: { minecraft_nick: string } };
 
-export function useDocument(profileId: string) {
+export function useDocument(profileId: string, revision = 0) {
   const [record, setRecord] = useState<Document | null>(null);
   const [error, setError] = useState(false);
   const [retry, refresh] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    setRecord(null);
+    let timer: ReturnType<typeof setTimeout>;
+    function schedulePoll() {
+      timer = setTimeout(() => {
+        if (document.hidden) schedulePoll();
+        else refresh((n) => n + 1);
+      }, 5000);
+    }
+
     setError(false);
     createClient()
       .from('knr_passports')
@@ -40,11 +48,16 @@ export function useDocument(profileId: string) {
       .single()
       .then(({ data, error }) => {
         if (controller.signal.aborted) return;
+        // Schedule after the response so a slow connection never interrupts a pending check.
+        if (data?.citizenship === 'pending' || error) schedulePoll();
         if (error || !data) setError(true);
         else setRecord(normalizeRecord(data as unknown as Document));
       });
-    return () => controller.abort();
-  }, [profileId, retry]);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [profileId, retry, revision]);
 
   const placeholder = error ? (
     <div className="os-guest">
@@ -58,7 +71,7 @@ export function useDocument(profileId: string) {
       Загрузка документа…
     </div>
   );
-  return { record, setRecord, placeholder };
+  return { record, setRecord, placeholder, error };
 }
 
 export function passportNumber(serial: number) {
@@ -70,18 +83,29 @@ export function PassportCard({
   state,
   save,
   studio,
+  onApply,
 }: {
   doc: Document;
   state: SkinState;
   save?: (info: Character) => Promise<void>;
   studio?: () => void;
+  onApply?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
   const [closeUp, setCloseUp] = useState(false);
   const [draft, preview] = useState<Skin | null>(null);
+  const [editing, setEditing] = useState(false);
+  const issued = doc.citizenship === 'issued';
+  const locked = doc.citizenship === 'pending';
   const serial = passportNumber(doc.serial);
-  const skin = draft || state.skin;
+  const skin = (!locked && draft) || state.skin;
+  useEffect(() => {
+    if (locked) {
+      setEditing(false);
+      preview(null);
+    }
+  }, [locked]);
   const nick = doc.profile.minecraft_nick;
   useEffect(() => {
     if (!copied) return;
@@ -100,77 +124,97 @@ export function PassportCard({
   }
 
   return (
-    <div className="id-grid">
-      <div className="passport">
-        <article data-background={doc.avatar_pose.backdrop} aria-label="Паспорт гражданина КНР">
-          <div className="passport-head">
-            <KnrBoxLogo className="size-8" />
-            <span>
-              Картонная Народная
-              <br />
-              Республика
-            </span>
-            <b>
-              <ShieldCheck size={17} /> KNR ID
-            </b>
-          </div>
-          <div className="passport-person">
-            <div>
-              <span>Паспорт гражданина</span>
-              <strong className={nick.length > 12 ? 'id-long' : ''}>{nick}</strong>
-              {!!doc.character_info.signature.length && (
-                <Autograph value={doc.character_info.signature} />
-              )}
+    <>
+      {!issued && onApply && <Citizenship doc={doc} apply={onApply} unsaved={!!draft || editing} />}
+      <div className="id-grid">
+        <div className="passport">
+          <article
+            data-background={doc.avatar_pose.backdrop}
+            aria-label={issued ? 'Паспорт гражданина КНР' : 'Заявление на гражданство'}
+          >
+            <div className="passport-head">
+              <KnrBoxLogo className="size-8" />
+              <span>
+                Картонная Народная
+                <br />
+                Республика
+              </span>
+              <b>
+                <ShieldCheck size={17} /> KNR ID
+              </b>
             </div>
-            <button
-              type="button"
-              className="passport-photo"
-              aria-busy={!skin && !state.failed}
-              disabled={!skin && !state.failed}
-              aria-label={closeUp ? 'Показать скин целиком' : 'Приблизить портрет'}
-              data-zoom={closeUp}
-              onClick={() => setCloseUp(!closeUp)}
-            >
-              <AvatarStage mode="card" pose={doc.avatar_pose} skin={skin} nick={nick} />
-              {(skin || state.failed) &&
-                (closeUp ? <ZoomOut aria-hidden size={14} /> : <ZoomIn aria-hidden size={14} />)}
-            </button>
-          </div>
-          <div className="passport-data">
-            <div>
-              <span>Номер паспорта</span>
-              <button title="Скопировать номер" aria-label="Скопировать номер" onClick={copy}>
-                <b>{serial}</b>
-                {copied ? <Check size={15} /> : <Copy size={14} />}
+            <div className="passport-person">
+              <div>
+                <span>{issued ? 'Паспорт гражданина' : 'Анкета на гражданство'}</span>
+                <strong className={nick.length > 12 ? 'id-long' : ''}>{nick}</strong>
+                {!!doc.character_info.signature.length && (
+                  <Autograph value={doc.character_info.signature} />
+                )}
+              </div>
+              <button
+                type="button"
+                className="passport-photo"
+                aria-busy={!skin && !state.failed}
+                disabled={!skin && !state.failed}
+                aria-label={closeUp ? 'Показать скин целиком' : 'Приблизить портрет'}
+                data-zoom={closeUp}
+                onClick={() => setCloseUp(!closeUp)}
+              >
+                <AvatarStage mode="card" pose={doc.avatar_pose} skin={skin} nick={nick} />
+                {(skin || state.failed) &&
+                  (closeUp ? <ZoomOut aria-hidden size={14} /> : <ZoomIn aria-hidden size={14} />)}
               </button>
             </div>
-            <div>
-              <span>Дата выдачи</span>
-              <b>{new Date(doc.issued_at).toLocaleDateString('ru-RU', { timeZone: 'UTC' })}</b>
-            </div>
-          </div>
-        </article>
-        {copied && <p role="status">Номер скопирован</p>}
-        {failed && <p role="alert">Не удалось скопировать. Выделите номер на карточке.</p>}
-        {studio && (
-          <button className="id-studio-link" onClick={studio}>
-            <Box size={17} /> Настроить 3D-аватар <ChevronRight size={16} />
-          </button>
-        )}
-        {save ? (
-          <SkinEditor state={state} draft={draft} preview={preview} />
-        ) : state.failed || (state.skin?.unavailable && !state.skin.png) ? (
-          <p role="alert">Не удалось загрузить скин.</p>
-        ) : state.skin?.missing && !state.skin.png ? (
-          <p>Скин не найден.</p>
-        ) : null}
+            {issued && doc.issued_at ? (
+              <div className="passport-data">
+                <div>
+                  <span>Номер паспорта</span>
+                  <button title="Скопировать номер" aria-label="Скопировать номер" onClick={copy}>
+                    <b>{serial}</b>
+                    {copied ? <Check size={15} /> : <Copy size={14} />}
+                  </button>
+                </div>
+                <div>
+                  <span>Дата выдачи</span>
+                  <b>{new Date(doc.issued_at).toLocaleDateString('ru-RU', { timeZone: 'UTC' })}</b>
+                </div>
+              </div>
+            ) : (
+              <div className="passport-data">
+                <b>{locked ? 'На проверке' : 'Не выдан'}</b>
+                <span>Образец</span>
+              </div>
+            )}
+          </article>
+          {copied && <p role="status">Номер скопирован</p>}
+          {failed && <p role="alert">Не удалось скопировать. Выделите номер на карточке.</p>}
+          {studio && !locked && (
+            <button className="id-studio-link" onClick={studio}>
+              <Box size={17} /> Настроить 3D-аватар <ChevronRight size={16} />
+            </button>
+          )}
+          {save && !locked ? (
+            <SkinEditor state={state} draft={draft} preview={preview} />
+          ) : state.failed || (state.skin?.unavailable && !state.skin.png) ? (
+            <p role="alert">Не удалось загрузить скин.</p>
+          ) : state.skin?.missing && !state.skin.png ? (
+            <p>Скин не найден.</p>
+          ) : null}
+        </div>
+        <CharacterSheet
+          key={String(locked)}
+          onEditing={setEditing}
+          info={doc.character_info}
+          profile={doc.profile}
+          doc={doc}
+          save={locked ? undefined : save}
+        />
       </div>
-      <CharacterSheet info={doc.character_info} profile={doc.profile} save={save} />
-    </div>
+    </>
   );
 }
 
-function RegistryCard({ profileId }: { profileId: string }) {
+export function RegistryCard({ profileId }: { profileId: string }) {
   const state = useSkin(profileId);
   const { record, placeholder } = useDocument(profileId);
   return record ? <PassportCard doc={record} state={state} /> : placeholder;
@@ -201,6 +245,7 @@ export function PassportBook({
         const request = db
           .from('knr_passports')
           .select(listFields)
+          .eq('citizenship', 'issued')
           .order('serial')
           .range(items.length, items.length + size - 1);
         const { data, error } = await request.abortSignal(controller.signal);
@@ -248,7 +293,7 @@ export function PassportBook({
         {selected.profile_id === userId && own ? (
           <PassportCard doc={own} state={skin} />
         ) : (
-          <RegistryCard profileId={selected.profile_id} />
+          <RegistryCard key={selected.profile_id} profileId={selected.profile_id} />
         )}
       </>
     );

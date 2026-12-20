@@ -47,7 +47,7 @@ export function PlayerProfile({
             <span>{profile.minecraft_nick}</span>
             <small>
               <IdCard size={16} />
-              {passportNumber(record.serial)}
+              {record.citizenship === 'issued' ? passportNumber(record.serial) : 'Заявитель'}
             </small>
           </div>
           <AvatarStage
@@ -57,9 +57,11 @@ export function PlayerProfile({
             pose={turn === null ? pose : { ...pose, spin: false, turn }}
             onTurn={rotate}
           />
-          <button className="profile-studio" onClick={studio}>
-            Изменить аватар
-          </button>
+          {record.citizenship !== 'pending' && (
+            <button className="profile-studio" onClick={studio}>
+              Изменить аватар
+            </button>
+          )}
         </div>
         {info.bio && (
           <div className="char-bio">
@@ -90,10 +92,10 @@ export function PlayerProfile({
           </div>
         )}
         <div className="os-account" hidden={section !== 'citizen'}>
-          <CitizenFacts info={info} profile={profile} />
+          <CitizenFacts doc={record} info={info} profile={profile} />
           <button type="button" className="citizen-link" onClick={passport}>
             <IdCard />
-            Открыть паспорт
+            {record.citizenship === 'issued' ? 'Открыть паспорт' : 'Открыть заявление'}
             <ArrowUpRight />
           </button>
           <button type="button" disabled={exiting} onClick={logout}>

@@ -15,6 +15,7 @@ import {
   CalendarCheck,
 } from 'lucide-react';
 import { type Character, type Signature, type IdentityRecord } from '@/lib/knr-id';
+import { useCivic } from './Civic';
 import { ProfessionField } from './ProfessionField';
 
 function path(stroke: number[]) {
@@ -136,11 +137,29 @@ function birthdayText(birthday: string) {
 }
 type Citizen = IdentityRecord['profile'];
 
-export function CitizenFacts({ profile, info }: { profile: Citizen; info: Character }) {
+export function CitizenFacts({
+  profile,
+  info,
+  doc,
+}: {
+  profile: Citizen;
+  info: Character;
+  doc: IdentityRecord;
+}) {
+  const { data } = useCivic();
+  const city = data?.cities.find((c) => c.id === doc.city_id);
   const facts = [
-    { icon: Landmark, name: 'Гражданство', value: 'КНР' },
+    {
+      icon: Landmark,
+      name: 'Гражданство',
+      value: doc.citizenship === 'issued' ? 'КНР' : 'Не оформлено',
+    },
     { icon: BriefcaseBusiness, name: 'Профессия', value: info.profession || 'Не указана' },
-    { icon: MapPin, name: 'Проживание', value: info.city || 'Не указано' },
+    {
+      icon: MapPin,
+      name: 'Прописка',
+      value: city?.name || (doc.city_id ? 'Загрузка…' : 'Не оформлена'),
+    },
     { icon: UserRound, name: 'Пол', value: info.sex || 'Не указан' },
     { icon: CalendarDays, name: 'Дата рождения', value: birthdayText(info.birthday) },
     {
@@ -172,10 +191,14 @@ export function CitizenFacts({ profile, info }: { profile: Citizen; info: Charac
 export function CharacterSheet({
   info,
   profile,
+  doc,
+  onEditing,
   save,
 }: {
   info: Character;
   profile: Citizen;
+  doc: IdentityRecord;
+  onEditing: (editing: boolean) => void;
   save?: (value: Character) => Promise<void>;
 }) {
   const [draft, set] = useState<Character | null>(null);
@@ -188,6 +211,7 @@ export function CharacterSheet({
     if (editing) form.current?.scrollIntoView({ block: 'nearest' });
   }, [editing]);
   function edit(onlySignature: boolean) {
+    onEditing(true);
     sign(onlySignature);
     set(onlySignature ? { ...info, signature: [] } : info);
     notify('');
@@ -196,7 +220,7 @@ export function CharacterSheet({
     return (
       <div className="character-sheet id-side">
         <div className="id-row">
-          <h3>Данные гражданина</h3>
+          <h3>{doc.citizenship === 'issued' ? 'Данные гражданина' : 'Данные заявителя'}</h3>
           {save && (
             <button className="id-edit" onClick={() => edit(false)}>
               <PenLine size={15} />
@@ -204,7 +228,7 @@ export function CharacterSheet({
             </button>
           )}
         </div>
-        <CitizenFacts profile={profile} info={info} />
+        <CitizenFacts profile={profile} info={info} doc={doc} />
         <div className="id-row">
           <h3>Подпись</h3>
           {save && info.signature.length > 0 && (
@@ -246,6 +270,7 @@ export function CharacterSheet({
     try {
       await save(draft);
       set(null);
+      onEditing(false);
       notify(signOnly ? 'Подпись сохранена' : 'Данные сохранены');
     } catch {
       notify('Не удалось сохранить данные. Проверьте поля и повторите попытку.');
@@ -255,7 +280,7 @@ export function CharacterSheet({
   }
   return (
     <form ref={form} onSubmit={submit} className="id-side character-sheet">
-      <h3>{signOnly ? 'Игровая подпись' : 'Анкета гражданина'}</h3>
+      <h3>{signOnly ? 'Игровая подпись' : 'Анкета персонажа'}</h3>
       <p>
         {signOnly
           ? 'Распишитесь мышью или пальцем. Изменения появятся в паспорте после сохранения.'
@@ -289,17 +314,7 @@ export function CharacterSheet({
                 />
               </label>
             </div>
-            <label>
-              Город проживания
-              <input
-                autoComplete="off"
-                className="tactical-input"
-                placeholder="Название города"
-                maxLength={48}
-                value={draft.city}
-                onChange={(e) => set({ ...draft, city: e.target.value })}
-              />
-            </label>
+
             <ProfessionField
               value={draft.profession}
               onChange={(profession) => set({ ...draft, profession })}
@@ -328,6 +343,7 @@ export function CharacterSheet({
             className="tool-button"
             onClick={() => {
               set(null);
+              onEditing(false);
               notify('');
             }}
           >

@@ -128,7 +128,7 @@ export async function PUT(request: NextRequest) {
     if (!skin) return reply({}, 404);
   } else return reply({}, 400);
 
-  const { error } = await createAdminClient()
+  const { data: updated, error } = await createAdminClient()
     .from('knr_passports')
     .update({
       skin_source: source,
@@ -136,7 +136,9 @@ export async function PUT(request: NextRequest) {
       skin_model: skin.model,
     })
     .eq('profile_id', viewer.id)
+    .neq('citizenship', 'pending')
     .select('profile_id')
-    .single();
+    .maybeSingle();
+  if (!error && !updated) return new Response(null, { status: 409 });
   return error ? reply({}, 500) : reply({ source, ...skin });
 }

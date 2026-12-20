@@ -60,7 +60,15 @@ export const blank: Character = {
 export type IdentityRecord = {
   profile_id: string;
   serial: number;
-  issued_at: string;
+  issued_at: string | null;
+  citizenship: 'draft' | 'issued' | 'pending' | 'rejected';
+  submitted_at: string | null;
+  decision_note: string | null;
+  city_id: string | null;
+  registered_at: string | null;
+  requested_city_id: string | null;
+  review_id: string | null;
+  move_note: string | null;
   character_info: Character;
   avatar_pose: Pose;
   profile: {

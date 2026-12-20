@@ -17,14 +17,17 @@ export async function PATCH(request: Request) {
   }
   const field = body?.field;
   if (field !== 'character_info' && field !== 'avatar_pose') return new Response(null, { status: 400 });
-  const value = field === 'character_info' ? parseCharacter(body.value) : parsePose(body.value);
+  const value =
+    field === 'character_info' ? parseCharacter({ ...body.value, city: '' }) : parsePose(body.value);
   if (!value) return new Response(null, { status: 400 });
-  const { error } = await createAdminClient()
+  const { data: updated, error } = await createAdminClient()
     .from('knr_passports')
     .update({ [field]: value })
     .eq('profile_id', viewer.id)
+    .neq('citizenship', 'pending')
     .select('profile_id')
-    .single();
+    .maybeSingle();
+  if (!error && !updated) return new Response(null, { status: 409 });
   if (error) return new Response(null, { status: 500 });
   return Response.json({ value }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
