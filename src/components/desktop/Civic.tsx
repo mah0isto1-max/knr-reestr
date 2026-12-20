@@ -56,6 +56,7 @@ export function useCivicState(manager: boolean, revision: number, refresh: () =>
         return false;
       }
       refresh();
+      window.dispatchEvent(new Event('knr-inbox'));
       return true;
     } catch {
       setError('Не удалось связаться с сервером. Проверьте соединение.');

@@ -267,27 +267,6 @@
   width: min(100%, 320px);
 }
 @media (max-width: 640px) {
-  .knr-id .os-segments {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    margin-bottom: 10px;
-  }
-  .knr-id .os-segments span {
-    display: none;
-  }
-  .knr-id .os-segments:not(:has([data-tab='registry'])) {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .knr-id .os-segments:not(:has([data-tab='registry'])) button {
-    grid-column: span 2;
-  }
-  .knr-id .os-segments:not(:has([data-tab='registry'])) button:nth-last-child(-n + 2) {
-    grid-column: span 3;
-  }
-  .knr-id .os-segments [aria-pressed='true'] {
-    background: var(--raised);
-    box-shadow: inset 0 0 0 1px var(--line);
-  }
   .civic-pair,
   .civic-cities {
     grid-template-columns: minmax(0, 1fr);

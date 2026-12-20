@@ -1,5 +1,6 @@
 'use client';
 
+import { InboxList, type useInbox } from './Inbox';
 import Link from 'next/link';
 import { AppIcon } from './AppIcon';
 import { useEffect, useState } from 'react';
@@ -126,7 +127,13 @@ export function Account({ profile, login }: { profile: Profile | null; login: ()
 
 type Activity = { id: string; date: string; title: string; rank?: boolean };
 
-export function Notifications({ userId }: { userId?: string }) {
+export function Notifications({
+  userId,
+  inbox,
+}: {
+  userId?: string;
+  inbox: ReturnType<typeof useInbox>;
+}) {
   const [rows, setRows] = useState<Activity[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -175,27 +182,38 @@ export function Notifications({ userId }: { userId?: string }) {
   }, [userId]);
 
   if (!userId) return <p>Для просмотра уведомлений войдите в KNR OS.</p>;
-  if (failed) return <p role="alert">Не удалось загрузить уведомления. Откройте их повторно.</p>;
+  const civil = <InboxList inbox={inbox} />;
+  if (failed)
+    return (
+      <>
+        {civil}
+        <p role="alert">Не удалось загрузить события армии.</p>
+      </>
+    );
   if (!rows) return <p role="status">Загрузка уведомлений…</p>;
+  if (!rows.length && (inbox.data?.items.length || inbox.data?.requests || !inbox.data)) return civil;
   if (!rows.length)
     return (
       <div className="os-guest">
         <Bell size={36} />
         <h3>Пока нет уведомлений</h3>
-        <p>Здесь появятся изменения звания, награды и взыскания из реестра.</p>
+        <p>Здесь появятся решения по заявкам, события профиля и новости службы.</p>
       </div>
     );
   return (
-    <div className="os-notifications">
-      {rows.map((row) => (
-        <Link key={row.id} href={'/personnel/' + userId}>
-          {row.rank ? <ChevronsUp /> : <Medal />}
-          <div>
-            {row.title}
-            <p>{new Date(row.date).toLocaleDateString('ru-RU', { dateStyle: 'long' })}</p>
-          </div>
-        </Link>
-      ))}
-    </div>
+    <>
+      {civil}
+      <div className="os-notifications">
+        {rows.map((row) => (
+          <Link key={row.id} href={'/personnel/' + userId}>
+            {row.rank ? <ChevronsUp /> : <Medal />}
+            <div>
+              {row.title}
+              <p>{new Date(row.date).toLocaleDateString('ru-RU', { dateStyle: 'long' })}</p>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </>
   );
 }

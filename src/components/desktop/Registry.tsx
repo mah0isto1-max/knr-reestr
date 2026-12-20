@@ -1,4 +1,5 @@
 'use client';
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { ArrowLeft, BriefcaseBusiness, Check, ChevronRight, Inbox, MapPin, IdCard } from 'lucide-react';
 import { type Review, shortDate } from '@/lib/civic';
@@ -168,7 +169,8 @@ function ReviewQueue() {
 }
 export function Registry(props: React.ComponentProps<typeof PassportBook>) {
   const { data, setError } = useCivic();
-  const [queue, setQueue] = useState(false);
+  const params = useSearchParams();
+  const [queue, setQueue] = useState(params.get('queue') === '1');
   return (
     <div className="civic-stack">
       <div className="id-pills civic-filter">

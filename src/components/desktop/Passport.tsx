@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -98,6 +98,12 @@ export function PassportCard({
   const [editing, setEditing] = useState(false);
   const issued = doc.citizenship === 'issued';
   const locked = doc.citizenship === 'pending';
+  const wasPending = useRef(locked);
+  const [newlyIssued, celebrate] = useState(false);
+  useEffect(() => {
+    if (issued && wasPending.current && onApply) celebrate(true);
+    wasPending.current = locked;
+  }, [issued, locked, onApply]);
   const serial = passportNumber(doc.serial);
   const skin = (!locked && draft) || state.skin;
   useEffect(() => {
@@ -129,6 +135,18 @@ export function PassportCard({
       <div className="id-grid">
         <div className="passport">
           <article
+            className={newlyIssued ? 'new-document' : undefined}
+            onPointerMove={
+              issued
+                ? (e) => {
+                    const el = e.currentTarget;
+                    const bounds = el.getBoundingClientRect();
+                    el.style.setProperty('--shine-x', e.clientX - bounds.x + 'px');
+                    el.style.setProperty('--shine-y', e.clientY - bounds.y + 'px');
+                  }
+                : undefined
+            }
+            data-issued={issued}
             data-background={doc.avatar_pose.backdrop}
             aria-label={issued ? 'Паспорт гражданина КНР' : 'Заявление на гражданство'}
           >
@@ -186,6 +204,12 @@ export function PassportCard({
               </div>
             )}
           </article>
+          {newlyIssued && (
+            <p className="id-success" role="status">
+              <Check size={15} />
+              Паспорт выдан
+            </p>
+          )}
           {copied && <p role="status">Номер скопирован</p>}
           {failed && <p role="alert">Не удалось скопировать. Выделите номер на карточке.</p>}
           {studio && !locked && (

@@ -9,6 +9,7 @@ import { KnrBoxLogo } from '@/components/Icons';
 import { useAuth } from '@/components/AuthProvider';
 import { apps, type AppId } from '@/lib/apps';
 import { defaults, preferenceKey, readPreferences, type Preferences } from './preferences';
+import { useInbox } from './Inbox';
 import { Account, Notifications, Settings } from './Windows';
 
 const panels = {
@@ -188,6 +189,7 @@ export function Desktop() {
       : query && Object.hasOwn(panels, query)
         ? (query as Panel)
         : null;
+  const inbox = useInbox(profile?.id, panel === 'notifications');
   const [prefs, setPrefs] = useState(defaults);
   const [storageError, setStorageError] = useState(false);
   const [dragging, setDragging] = useState<AppId | null>(null);
@@ -276,6 +278,7 @@ export function Desktop() {
               onClick={() => open('notifications')}
             >
               <Bell />
+              {!!inbox.count && <i className="id-bell-dot">{inbox.count > 99 ? '99+' : inbox.count}</i>}
             </button>
           )}
           {profile ? (
@@ -337,7 +340,9 @@ export function Desktop() {
           {panel === 'settings' && (
             <Settings prefs={prefs} save={save} move={move} storageError={storageError} />
           )}
-          {panel === 'notifications' && <Notifications key={profile?.id} userId={profile?.id} />}
+          {panel === 'notifications' && (
+            <Notifications inbox={inbox} key={profile?.id} userId={profile?.id} />
+          )}
           {panel === 'search' && <AppSearch order={prefs.order} launch={launch} />}
         </WindowFrame>
       )}

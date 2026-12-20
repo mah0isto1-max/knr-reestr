@@ -4,6 +4,7 @@ import { getViewer } from '@/lib/viewer';
 import './desktop.css';
 import './identity.css';
 import './civic.css';
+import './community.css';
 
 export const dynamic = 'force-dynamic';
 

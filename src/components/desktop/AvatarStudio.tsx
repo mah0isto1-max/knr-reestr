@@ -36,6 +36,9 @@ const icons = {
   guard: Shield,
   dance: Music,
   point: MoveRight,
+  nod: Check,
+  relax: Focus,
+  stretch: Activity,
   balance: PersonStanding,
 };
 const ids = Object.keys(motions) as Motion[];

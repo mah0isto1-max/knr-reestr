@@ -10,6 +10,9 @@ export const motions = {
   guard: { label: 'Боевая стойка', duration: 2.7, loop: true, still: 0.35 },
   dance: { label: 'В такт', duration: 2.4, loop: true, still: 0.22 },
   point: { label: 'Указание', duration: 2.5, loop: false, still: 0.55 },
+  nod: { label: 'Кивок', duration: 1.8, loop: false, still: 0.49 },
+  relax: { label: 'Вполоборота', duration: 5, loop: true, still: 0.23 },
+  stretch: { label: 'Разминка', duration: 4.8, loop: true, still: 0.48 },
   balance: { label: 'Равновесие', duration: 3.8, loop: true, still: 0.25 },
 } as const;
 

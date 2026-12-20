@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, IdCard, LogOut } from 'lucide-react';
+import { ArrowUpRight, IdCard, LogOut, UsersRound } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type { Skin } from './Skin';
 import type { IdentityRecord } from '@/lib/knr-id';
@@ -15,11 +15,13 @@ export function PlayerProfile({
   record,
   studio,
   passport,
+  publicPage,
 }: {
   skin: Skin | null;
   record: IdentityRecord;
   studio: () => void;
   passport: () => void;
+  publicPage: () => void;
 }) {
   const [section, setSection] = useState<'citizen' | 'posts'>('citizen');
   const [opened, open] = useState(false);
@@ -98,6 +100,13 @@ export function PlayerProfile({
             {record.citizenship === 'issued' ? 'Открыть паспорт' : 'Открыть заявление'}
             <ArrowUpRight />
           </button>
+          {record.citizenship === 'issued' && (
+            <button type="button" className="citizen-link" onClick={publicPage}>
+              <UsersRound />
+              Публичная страница
+              <ArrowUpRight />
+            </button>
+          )}
           <button type="button" disabled={exiting} onClick={logout}>
             <LogOut />
             Выйти из аккаунта

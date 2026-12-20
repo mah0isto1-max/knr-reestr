@@ -21,40 +21,6 @@
   padding: 0;
   flex: 1;
 }
-.knr-id .os-segments {
-  position: relative;
-  margin: 0 var(--id-gutter) 15px;
-  isolation: isolate;
-}
-.knr-id .os-segments span {
-  position: absolute;
-  inset: 4px auto 4px 0;
-  border-inline: 4px solid transparent;
-  pointer-events: none;
-  transition: transform 0.36s cubic-bezier(0.22, 1, 0.32, 1);
-  z-index: -1;
-}
-.knr-id .os-segments span::before {
-  content: '';
-  display: block;
-  height: 100%;
-  border-radius: 9px;
-  background: var(--raised);
-  box-shadow:
-    0 2px 10px #040d241a,
-    inset 0 0 0 1px var(--line);
-}
-.knr-id .os-segments button {
-  transition: color 0.2s;
-  font-weight: 550;
-}
-.knr-id .os-segments [aria-pressed='true'] {
-  background: transparent;
-  box-shadow: none;
-}
-.knr-id .os-segments button:hover {
-  color: var(--ink);
-}
 .knr-id .id-pane[hidden] {
   display: none;
 }
@@ -429,9 +395,6 @@
 @media (max-height: 600px) {
   .os-window:has(.knr-id) header {
     padding-block: 8px;
-  }
-  .knr-id .os-segments {
-    margin-bottom: 10px;
   }
   .passport-person {
     padding-block: 12px;
@@ -1045,9 +1008,6 @@
   .char-facts > div {
     font-size: 13px;
   }
-  .knr-id .os-segments button {
-    font-size: 12px;
-  }
   .knr-id .id-side .char-inputs {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
   }
@@ -1091,10 +1051,6 @@
   }
 }
 @media (max-width: 405px) {
-  .knr-id .os-segments button {
-    font-size: 11px;
-    padding-inline: 0;
-  }
   .knr-id .id-side .char-inputs {
     grid-template-columns: minmax(0, 1fr);
   }

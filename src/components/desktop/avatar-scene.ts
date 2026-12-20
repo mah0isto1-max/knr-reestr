@@ -182,6 +182,26 @@ function animate(s: SkinObject, pose: Pose, t: number, yaw: number) {
       ra.rotation.x = -0.21 * lift;
       s.head.rotation.y = -0.7 * lift;
       break;
+    case 'nod':
+      s.head.rotation.x = lift * (0.22 - 0.27 * beat);
+      s.head.position.z = 0.45 * lift;
+      break;
+    case 'relax':
+      s.rotation.y = 0.48;
+      s.head.rotation.y = -0.42 + 0.08 * wave;
+      s.head.rotation.z = 0.07;
+      ra.rotation.x = 0.24 + 0.03 * beat;
+      la.rotation.x = -0.12;
+      ll.rotation.x = -0.24;
+      rl.rotation.z = -0.12;
+      break;
+    case 'stretch':
+      ra.rotation.z = -0.1 - 2.38 * lift;
+      la.rotation.z = 0.1 + 2.38 * lift;
+      s.head.rotation.x = -0.23 * lift;
+      rl.rotation.z = -0.12;
+      ll.rotation.z = 0.12;
+      break;
     case 'balance':
       ra.rotation.z = -1.47 + 0.12 * wave;
       la.rotation.z = 1.47 + 0.12 * wave;
@@ -233,7 +253,7 @@ export function createScene(canvas: HTMLCanvasElement, image: HTMLImageElement |
         renderer.setSize(w * ratio, h * ratio, false);
       }
       const jump = pose.motion === 'jump',
-        wide = ['balance', 'dance', 'point', 'jump', 'cheer'].includes(pose.motion);
+        wide = ['balance', 'stretch', 'dance', 'point', 'jump', 'cheer'].includes(pose.motion);
       const half = Math.max(jump ? 21 : 18.3, ((wide ? 17.5 : 12) * h) / w);
       camera.right = (half * w) / h;
       camera.left = -camera.right;
