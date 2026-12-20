@@ -16,7 +16,10 @@
     "next": "^15.3.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "sharp": "0.35.6"
+    "sharp": "0.35.6",
+    "skinview-utils": "0.7.1",
+    "skinview3d": "3.4.2",
+    "three": "0.156.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.0",

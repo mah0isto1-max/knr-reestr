@@ -17,7 +17,11 @@ import { PERSONNEL_STATUS_META, VEHICLE_STATUS_META } from '@/lib/constants';
 import { hasAnyAdminAccess } from '@/lib/permissions';
 import { createClient } from '@/lib/supabase/client';
 import type { AwardReprimand, Profile, RankHistoryEntry, Vehicle } from '@/types/database';
-import { Portrait, type Skin } from './Skin';
+import type { Skin } from './Skin';
+import type { IdentityRecord } from '@/lib/knr-id';
+import { AvatarStage } from './AvatarStage';
+import { ProfileJournal } from './ProfileJournal';
+import { Autograph, birthdayText } from './CharacterSheet';
 
 function date(value: string) {
   return new Date(value).toLocaleDateString('ru-RU');
@@ -224,7 +228,23 @@ function Service({ profile }: { profile: Profile }) {
   );
 }
 
-export function PlayerProfile({ profile, skin }: { profile: Profile; skin: Skin | null }) {
+export function PlayerProfile({
+  profile,
+  skin,
+  record,
+  studio,
+}: {
+  profile: Profile;
+  skin: Skin | null;
+  record: IdentityRecord;
+  studio: () => void;
+}) {
+  const [section, setSection] = useState<'service' | 'posts'>('service');
+  const [opened, open] = useState(false);
+  const [turn, rotate] = useState<number | null>(null);
+  const info = record.character_info;
+  const pose = record.avatar_pose;
+  useEffect(() => rotate(null), [pose]);
   const [exiting, setExiting] = useState(false);
   const [error, setError] = useState(false);
   async function logout() {
@@ -240,37 +260,96 @@ export function PlayerProfile({ profile, skin }: { profile: Profile; skin: Skin 
   }
 
   return (
-    <div className="os-account">
-      <section>
-        <div className="id-avatar">
-          <Portrait skin={skin} nick={profile.minecraft_nick} />
+    <div className="id-grid id-profile">
+      <div className="profile-person">
+        <div className="studio-view" data-background={pose.backdrop}>
+          <div className="id-scene-name">
+            <span>{profile.minecraft_nick}</span>
+            <small>{PERSONNEL_STATUS_META[profile.status]?.label}</small>
+          </div>
+          <AvatarStage
+            mode="profile"
+            skin={skin}
+            nick={profile.minecraft_nick}
+            pose={turn === null ? pose : { ...pose, spin: false, turn }}
+            onTurn={rotate}
+          />
+          <button className="profile-studio" onClick={studio}>
+            Изменить аватар
+          </button>
         </div>
-        <div>
-          <h3>{profile.minecraft_nick}</h3>
-          <p>
-            @{profile.username} · {PERSONNEL_STATUS_META[profile.status]?.label}
-          </p>
-          <strong>{profile.rank?.name || 'Без звания'}</strong>
+        <div className="id-row">
+          <h3>{profile.rank?.name || 'Без звания'}</h3>
+          <p>@{profile.username}</p>
         </div>
-      </section>
-      <Service profile={profile} />
-      <Link href={'/personnel/' + profile.id}>
-        <UserRound />
-        Моё досье
-        <ArrowUpRight />
-      </Link>
-      {hasAnyAdminAccess(profile) && (
-        <Link href="/admin">
-          <ShieldCheck />
-          Управление реестром
-          <ArrowUpRight />
-        </Link>
-      )}
-      <button type="button" onClick={logout} disabled={exiting}>
-        <LogOut />
-        Выйти из аккаунта
-      </button>
-      {error && <p role="alert">Не удалось выйти. Проверьте соединение и повторите попытку.</p>}
+        {info.bio && <p className="id-bio">{info.bio}</p>}
+        <dl className="char-facts">
+          <div>
+            <dt>Гражданство</dt>
+            <dd>КНР</dd>
+          </div>
+          {info.city && (
+            <div>
+              <dt>Проживание</dt>
+              <dd>{info.city}</dd>
+            </div>
+          )}
+          {info.sex && (
+            <div>
+              <dt>Пол</dt>
+              <dd>{info.sex}</dd>
+            </div>
+          )}
+          {info.birthday && (
+            <div>
+              <dt>Дата рождения</dt>
+              <dd>{birthdayText(info.birthday)}</dd>
+            </div>
+          )}
+        </dl>
+        {!!info.signature.length && <Autograph value={info.signature} />}
+      </div>
+      <div className="id-side">
+        <div className="id-pills" aria-label="Содержание профиля">
+          <button aria-pressed={section === 'service'} onClick={() => setSection('service')}>
+            Служба
+          </button>
+          <button
+            aria-pressed={section === 'posts'}
+            onClick={() => {
+              open(true);
+              setSection('posts');
+            }}
+          >
+            Мой дневник
+          </button>
+        </div>
+        {opened && (
+          <div hidden={section !== 'posts'}>
+            <ProfileJournal userId={profile.id} />
+          </div>
+        )}
+        <div className="os-account" hidden={section !== 'service'}>
+          <Service profile={profile} />
+          <Link href={'/personnel/' + profile.id}>
+            <UserRound />
+            Моё досье
+            <ArrowUpRight />
+          </Link>
+          {hasAnyAdminAccess(profile) && (
+            <Link href="/admin">
+              <ShieldCheck />
+              Управление реестром
+              <ArrowUpRight />
+            </Link>
+          )}
+          <button type="button" onClick={logout} disabled={exiting}>
+            <LogOut />
+            Выйти из аккаунта
+          </button>
+          {error && <p role="alert">Не удалось выйти. Проверьте соединение и повторите попытку.</p>}
+        </div>
+      </div>
     </div>
   );
 }

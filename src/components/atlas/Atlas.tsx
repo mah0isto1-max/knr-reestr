@@ -89,6 +89,8 @@ export function Atlas({ canEdit, viewerId }: { canEdit: boolean; viewerId: strin
       setImage(layer.data);
       setUrl(URL.createObjectURL(file.data));
       setPlaces(pins);
+      const linked = Number(new URLSearchParams(window.location.search).get('place'));
+      if (pins.some((p) => p.id === linked && p.status === 'approved')) select(linked);
     }
     load()
       .catch(() => {
@@ -108,6 +110,15 @@ export function Atlas({ canEdit, viewerId }: { canEdit: boolean; viewerId: strin
     },
     [url]
   );
+
+  // Drop the journal deep link once the player leaves its marker.
+  useEffect(() => {
+    if (loading) return;
+    const page = new URL(window.location.href);
+    if (!page.searchParams.has('place') || Number(page.searchParams.get('place')) === selected) return;
+    page.searchParams.delete('place');
+    window.history.replaceState(null, '', page.href);
+  }, [loading, selected]);
 
   const reset = useCallback(() => {
     setDraft(undefined);
