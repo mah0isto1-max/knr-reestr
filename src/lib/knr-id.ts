@@ -45,17 +45,31 @@ export type Character = {
   sex: string;
   birthday: string;
   city: string;
+  profession: string;
   bio: string;
   signature: Signature;
 };
-export const blank: Character = { sex: '', birthday: '', city: '', bio: '', signature: [] };
+export const blank: Character = {
+  sex: '',
+  birthday: '',
+  city: '',
+  profession: '',
+  bio: '',
+  signature: [],
+};
 export type IdentityRecord = {
   profile_id: string;
   serial: number;
   issued_at: string;
   character_info: Character;
   avatar_pose: Pose;
-  profile: { minecraft_nick: string; callsign: string };
+  profile: {
+    minecraft_nick: string;
+    joined_at: string;
+    discord_username?: string;
+    discord_id?: string;
+    secondary_rank?: string;
+  };
 };
 export function parsePose(value: unknown): Pose | null {
   if (!value || typeof value !== 'object') return null;
@@ -82,11 +96,13 @@ export function parsePose(value: unknown): Pose | null {
 }
 export function parseCharacter(value: unknown): Character | null {
   if (!value || typeof value !== 'object') return null;
-  const { sex, birthday, city, bio, signature } = value as Character;
+  const { sex, birthday, city, profession = '', bio, signature } = value as Character;
   if (
     !['', 'Мужской', 'Женский'].includes(sex) ||
     typeof city !== 'string' ||
     city.length > 48 ||
+    typeof profession !== 'string' ||
+    profession.length > 64 ||
     typeof bio !== 'string' ||
     bio.length > 300 ||
     typeof birthday !== 'string'
@@ -111,13 +127,25 @@ export function parseCharacter(value: unknown): Character | null {
     )
       return null;
   }
-  return { sex, birthday, city: city.trim(), bio: bio.trim(), signature };
+  return {
+    sex,
+    birthday,
+    city: city.trim(),
+    profession: profession.trim(),
+    bio: bio.trim(),
+    signature,
+  };
 }
 
 export function normalizeRecord(row: IdentityRecord): IdentityRecord {
+  const character = parseCharacter(row.character_info) ?? blank;
+  const profession =
+    row.character_info?.profession === undefined
+      ? (row.profile.secondary_rank?.trim().slice(0, 64) ?? '')
+      : character.profession;
   return {
     ...row,
     avatar_pose: parsePose(row.avatar_pose) ?? defaultPose,
-    character_info: parseCharacter(row.character_info) ?? blank,
+    character_info: { ...character, profession },
   };
 }

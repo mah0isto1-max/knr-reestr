@@ -1,8 +1,21 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { PenLine, Undo2, Trash2, MapPin, CalendarDays, UserRound, Landmark, Check } from 'lucide-react';
-import { type Character, type Signature } from '@/lib/knr-id';
+import { useRef, useState, useEffect } from 'react';
+import {
+  PenLine,
+  Undo2,
+  Trash2,
+  MapPin,
+  CalendarDays,
+  UserRound,
+  Landmark,
+  Check,
+  BriefcaseBusiness,
+  MessagesSquare,
+  CalendarCheck,
+} from 'lucide-react';
+import { type Character, type Signature, type IdentityRecord } from '@/lib/knr-id';
+import { ProfessionField } from './ProfessionField';
 
 function path(stroke: number[]) {
   let d = 'M' + stroke[0] + ' ' + stroke[1];
@@ -118,70 +131,93 @@ export function Autograph({
   );
 }
 
-export function birthdayText(birthday: string) {
+function birthdayText(birthday: string) {
   return birthday ? birthday.split('-').reverse().join('.') : 'Не указана';
 }
+type Citizen = IdentityRecord['profile'];
+
+export function CitizenFacts({ profile, info }: { profile: Citizen; info: Character }) {
+  const facts = [
+    { icon: Landmark, name: 'Гражданство', value: 'КНР' },
+    { icon: BriefcaseBusiness, name: 'Профессия', value: info.profession || 'Не указана' },
+    { icon: MapPin, name: 'Проживание', value: info.city || 'Не указано' },
+    { icon: UserRound, name: 'Пол', value: info.sex || 'Не указан' },
+    { icon: CalendarDays, name: 'Дата рождения', value: birthdayText(info.birthday) },
+    {
+      icon: MessagesSquare,
+      name: 'Discord',
+      value: profile.discord_username || profile.discord_id || 'Не привязан',
+    },
+    {
+      icon: CalendarCheck,
+      name: 'В реестре с',
+      value: new Date(profile.joined_at).toLocaleDateString('ru-RU'),
+    },
+  ];
+  return (
+    <dl className="char-facts">
+      {facts.map(({ icon: Icon, name, value }) => (
+        <div key={name}>
+          <dt>
+            <Icon />
+            {name}
+          </dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function CharacterSheet({
   info,
+  profile,
   save,
 }: {
   info: Character;
+  profile: Citizen;
   save?: (value: Character) => Promise<void>;
 }) {
   const [draft, set] = useState<Character | null>(null);
   const [busy, busySet] = useState(false);
   const [message, notify] = useState('');
-  function edit() {
-    set(info);
+  const [signOnly, sign] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const editing = !!draft;
+  useEffect(() => {
+    if (editing) form.current?.scrollIntoView({ block: 'nearest' });
+  }, [editing]);
+  function edit(onlySignature: boolean) {
+    sign(onlySignature);
+    set(onlySignature ? { ...info, signature: [] } : info);
     notify('');
   }
   if (!draft)
     return (
       <div className="character-sheet id-side">
         <div className="id-row">
-          <h3>Данные персонажа</h3>
+          <h3>Данные гражданина</h3>
           {save && (
-            <button className="id-edit" onClick={edit}>
+            <button className="id-edit" onClick={() => edit(false)}>
               <PenLine size={15} />
               Изменить
             </button>
           )}
         </div>
-        <dl className="char-facts">
-          <div>
-            <dt>
-              <Landmark />
-              Гражданство
-            </dt>
-            <dd>КНР</dd>
-          </div>
-          <div>
-            <dt>
-              <MapPin />
-              Проживание
-            </dt>
-            <dd>{info.city || 'Не указано'}</dd>
-          </div>
-          <div>
-            <dt>
-              <UserRound />
-              Пол
-            </dt>
-            <dd>{info.sex || 'Не указан'}</dd>
-          </div>
-          <div>
-            <dt>
-              <CalendarDays />
-              Дата рождения
-            </dt>
-            <dd>{birthdayText(info.birthday)}</dd>
-          </div>
-        </dl>
-        <h3>Подпись персонажа</h3>
+        <CitizenFacts profile={profile} info={info} />
+        <div className="id-row">
+          <h3>Подпись</h3>
+          {save && info.signature.length > 0 && (
+            <button className="id-edit" onClick={() => edit(true)}>
+              <PenLine size={15} />
+              Изменить подпись
+            </button>
+          )}
+        </div>
         {info.signature.length ? (
           <Autograph value={info.signature} />
         ) : save ? (
-          <button onClick={edit} className="empty-sign">
+          <button onClick={() => edit(true)} className="empty-sign">
             <PenLine size={23} />
             Добавить подпись
           </button>
@@ -204,13 +240,13 @@ export function CharacterSheet({
     );
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!draft || !save || busy) return;
+    if (!draft || !save || busy || (signOnly && !draft.signature.length)) return;
     busySet(true);
     notify('');
     try {
       await save(draft);
       set(null);
-      notify('Данные сохранены');
+      notify(signOnly ? 'Подпись сохранена' : 'Данные сохранены');
     } catch {
       notify('Не удалось сохранить данные. Проверьте поля и повторите попытку.');
     } finally {
@@ -218,59 +254,71 @@ export function CharacterSheet({
     }
   }
   return (
-    <form onSubmit={submit} className="id-side character-sheet">
-      <h3>Анкета персонажа</h3>
-      <p>Используйте вымышленные данные и подпись для игры.</p>
+    <form ref={form} onSubmit={submit} className="id-side character-sheet">
+      <h3>{signOnly ? 'Игровая подпись' : 'Анкета гражданина'}</h3>
+      <p>
+        {signOnly
+          ? 'Распишитесь мышью или пальцем. Изменения появятся в паспорте после сохранения.'
+          : 'Указывайте только вымышленные данные персонажа.'}
+      </p>
       <fieldset disabled={busy}>
-        <div className="char-inputs">
-          <label>
-            Пол
-            <select
-              className="tactical-input"
-              value={draft.sex}
-              onChange={(e) => set({ ...draft, sex: e.target.value })}
-            >
-              <option value="">Не указан</option>
-              <option>Мужской</option>
-              <option>Женский</option>
-            </select>
-          </label>
-          <label>
-            Дата рождения
-            <input
-              type="date"
-              min="0001-01-01"
-              max="9999-12-31"
-              className="tactical-input"
-              value={draft.birthday}
-              onChange={(e) => set({ ...draft, birthday: e.target.value })}
+        {!signOnly && (
+          <>
+            <div className="char-inputs">
+              <label>
+                Пол
+                <select
+                  className="tactical-input"
+                  value={draft.sex}
+                  onChange={(e) => set({ ...draft, sex: e.target.value })}
+                >
+                  <option value="">Не указан</option>
+                  <option>Мужской</option>
+                  <option>Женский</option>
+                </select>
+              </label>
+              <label>
+                Дата рождения
+                <input
+                  type="date"
+                  min="0001-01-01"
+                  max="9999-12-31"
+                  className="tactical-input"
+                  value={draft.birthday}
+                  onChange={(e) => set({ ...draft, birthday: e.target.value })}
+                />
+              </label>
+            </div>
+            <label>
+              Город проживания
+              <input
+                autoComplete="off"
+                className="tactical-input"
+                placeholder="Название города"
+                maxLength={48}
+                value={draft.city}
+                onChange={(e) => set({ ...draft, city: e.target.value })}
+              />
+            </label>
+            <ProfessionField
+              value={draft.profession}
+              onChange={(profession) => set({ ...draft, profession })}
             />
-          </label>
-        </div>
-        <label>
-          Город проживания
-          <input
-            autoComplete="off"
-            className="tactical-input"
-            placeholder="Название города"
-            maxLength={48}
-            value={draft.city}
-            onChange={(e) => set({ ...draft, city: e.target.value })}
-          />
-        </label>
-        <label>
-          О себе
-          <textarea
-            className="tactical-input"
-            placeholder="Коротко о персонаже"
-            rows={2}
-            maxLength={300}
-            value={draft.bio}
-            onChange={(e) => set({ ...draft, bio: e.target.value })}
-          />
-        </label>
+            <label>
+              О себе
+              <textarea
+                className="tactical-input"
+                placeholder="Коротко о персонаже"
+                rows={2}
+                maxLength={300}
+                value={draft.bio}
+                onChange={(e) => set({ ...draft, bio: e.target.value })}
+              />
+            </label>
+          </>
+        )}
         <div>
-          <h3>Нарисуйте игровую подпись</h3>
+          {!signOnly && <h3>Игровая подпись</h3>}
           <Autograph value={draft.signature} onChange={(signature) => set({ ...draft, signature })} />
         </div>
         {message && <p role="alert">{message}</p>}
@@ -285,8 +333,8 @@ export function CharacterSheet({
           >
             Отмена
           </button>
-          <button type="submit" className="btn-primary">
-            {busy ? 'Сохраняем…' : 'Сохранить данные'}
+          <button type="submit" className="btn-primary" disabled={signOnly && !draft.signature.length}>
+            {busy ? 'Сохраняем…' : signOnly ? 'Сохранить подпись' : 'Сохранить данные'}
           </button>
         </div>
       </fieldset>

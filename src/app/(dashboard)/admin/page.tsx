@@ -8,7 +8,6 @@ import type {
   DiscordSettings,
   Formation,
   MapLayer,
-  Profession,
   Profile,
   Rank,
 } from '@/types/database';
@@ -27,7 +26,6 @@ export default async function AdminPage() {
     { data: accessRequests },
     { data: discordSettings },
     { data: defaultRankSettings },
-    { data: professions },
   ] = await Promise.all([
     supabase
       .from('profiles')
@@ -39,7 +37,6 @@ export default async function AdminPage() {
     supabase.from('access_requests').select('*').order('created_at', { ascending: false }),
     supabase.from('discord_settings').select('*').eq('id', 1).maybeSingle(),
     supabase.from('default_rank_settings').select('permissions').eq('id', 1).maybeSingle(),
-    supabase.from('professions').select('*').order('name', { ascending: true }),
   ]);
 
   return (
@@ -54,7 +51,6 @@ export default async function AdminPage() {
         (defaultRankSettings?.permissions as Partial<import('@/types/database').RankPermissions>) ??
         null
       }
-      initialProfessions={(professions as Profession[]) ?? []}
     />
   );
 }

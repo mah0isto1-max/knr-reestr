@@ -19,7 +19,6 @@ import type {
   AwardReprimand,
   Formation,
   PersonnelStatus,
-  Profession,
   Profile,
   Rank,
   RankHistoryEntry,
@@ -31,7 +30,6 @@ interface PersonnelDossierProps {
   allProfiles: Profile[];
   ranks: Rank[];
   formations: Formation[];
-  professions?: Profession[];
   history: RankHistoryEntry[];
   awards: AwardReprimand[];
   vehicles: Vehicle[];
@@ -42,7 +40,6 @@ export function PersonnelDossier({
   allProfiles,
   ranks,
   formations,
-  professions = [],
   history: initialHistory,
   awards: initialAwards,
   vehicles,
@@ -73,7 +70,6 @@ export function PersonnelDossier({
   const [callsign, setCallsign] = useState(target.callsign || '');
   const [minecraftNick, setMinecraftNick] = useState(target.minecraft_nick);
   const [rankId, setRankId] = useState(target.rank_id || '');
-  const [secondaryRank, setSecondaryRank] = useState(target.secondary_rank || '');
   const [formationId, setFormationId] = useState(target.formation_id || '');
   const [commanderId, setCommanderId] = useState(target.commander_id || '');
   const [deputyId, setDeputyId] = useState(target.deputy_id || '');
@@ -159,7 +155,6 @@ export function PersonnelDossier({
       const updatePayload: Record<string, unknown> = {
         callsign: callsign.trim(),
         minecraft_nick: minecraftNick.trim(),
-        secondary_rank: secondaryRank.trim(),
         formation_id: formationId || null,
         commander_id: commanderId || null,
         deputy_id: deputyId || null,
@@ -366,11 +361,6 @@ export function PersonnelDossier({
               <span className="mono-pill text-ink">
                 {target.rank?.name || 'Без звания'} (ранг {target.rank?.rank_order ?? 0})
               </span>
-              {secondaryRank && (
-                <span className="mono-pill border-ink/25 bg-ink/[0.06] text-soft">
-                  {secondaryRank}
-                </span>
-              )}
               <span className="mono-pill">{st.label}</span>
               {target.formation && (
                 <span className="mono-pill">
@@ -530,27 +520,6 @@ export function PersonnelDossier({
                     />
                   </div>
                 )}
-
-                <div className="min-w-0">
-                  <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">
-                    Профессия
-                  </label>
-                  <CustomSelect
-                    value={secondaryRank}
-                    onChange={setSecondaryRank}
-                    options={[
-                      { value: '', label: 'Без профессии' },
-                      ...professions.map((pr) => ({
-                        value: pr.name,
-                        label: pr.name,
-                        sublabel: pr.description || undefined,
-                      })),
-                      ...(secondaryRank && !professions.some((pr) => pr.name === secondaryRank)
-                        ? [{ value: secondaryRank, label: secondaryRank }]
-                        : []),
-                    ]}
-                  />
-                </div>
 
                 <div className="min-w-0">
                   <label className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted mb-1">

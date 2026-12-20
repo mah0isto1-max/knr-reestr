@@ -19,9 +19,10 @@ import { SkinEditor, useSkin, type Skin, type SkinState } from './Skin';
 import { normalizeRecord, type IdentityRecord as Document, type Character } from '@/lib/knr-id';
 import { AvatarStage } from './AvatarStage';
 import { CharacterSheet, Autograph } from './CharacterSheet';
-const listFields = 'profile_id, serial, issued_at, profile:profiles!inner(minecraft_nick, callsign)';
-const documentFields = listFields + ', avatar_pose, character_info';
-type Entry = Omit<Document, 'avatar_pose' | 'character_info'>;
+const listFields = 'profile_id, serial, issued_at, profile:profiles!inner(minecraft_nick)';
+const documentFields =
+  'profile_id,serial,issued_at,avatar_pose,character_info,profile:profiles!inner(minecraft_nick,joined_at,discord_username,discord_id,secondary_rank)';
+type Entry = Pick<Document, 'profile_id' | 'serial'> & { profile: { minecraft_nick: string } };
 
 export function useDocument(profileId: string) {
   const [record, setRecord] = useState<Document | null>(null);
@@ -60,7 +61,7 @@ export function useDocument(profileId: string) {
   return { record, setRecord, placeholder };
 }
 
-function number(serial: number) {
+export function passportNumber(serial: number) {
   return 'KNR-' + String(serial).padStart(6, '0');
 }
 
@@ -79,7 +80,7 @@ export function PassportCard({
   const [failed, setFailed] = useState(false);
   const [closeUp, setCloseUp] = useState(false);
   const [draft, preview] = useState<Skin | null>(null);
-  const serial = number(doc.serial);
+  const serial = passportNumber(doc.serial);
   const skin = draft || state.skin;
   const nick = doc.profile.minecraft_nick;
   useEffect(() => {
@@ -117,7 +118,6 @@ export function PassportCard({
             <div>
               <span>Паспорт гражданина</span>
               <strong className={nick.length > 12 ? 'id-long' : ''}>{nick}</strong>
-              {doc.profile.callsign && <div>«{doc.profile.callsign}»</div>}
               {!!doc.character_info.signature.length && (
                 <Autograph value={doc.character_info.signature} />
               )}
@@ -159,13 +159,13 @@ export function PassportCard({
         )}
         {save ? (
           <SkinEditor state={state} draft={draft} preview={preview} />
-        ) : state.failed || state.skin?.unavailable ? (
+        ) : state.failed || (state.skin?.unavailable && !state.skin.png) ? (
           <p role="alert">Не удалось загрузить скин.</p>
-        ) : state.skin?.missing ? (
-          <p>Скин Mojang не найден.</p>
+        ) : state.skin?.missing && !state.skin.png ? (
+          <p>Скин не найден.</p>
         ) : null}
       </div>
-      <CharacterSheet info={doc.character_info} save={save} />
+      <CharacterSheet info={doc.character_info} profile={doc.profile} save={save} />
     </div>
   );
 }
@@ -255,7 +255,7 @@ export function PassportBook({
 
   const term = query.trim().toLowerCase();
   const results = rows.filter(({ serial, profile }) =>
-    [number(serial), profile.minecraft_nick, profile.callsign].join(' ').toLowerCase().includes(term)
+    [passportNumber(serial), profile.minecraft_nick].join(' ').toLowerCase().includes(term)
   );
   return (
     <div className="passport-list">
@@ -266,7 +266,7 @@ export function PassportBook({
           value={query}
           type="search"
           aria-label="Найти паспорт"
-          placeholder="Ник, позывной или номер"
+          placeholder="Ник Minecraft или номер"
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
@@ -276,7 +276,7 @@ export function PassportBook({
       {results.map((doc) => (
         <button key={doc.serial} onClick={() => setSelected(doc)}>
           <span>{doc.profile.minecraft_nick}</span>
-          <b>{number(doc.serial)}</b>
+          <b>{passportNumber(doc.serial)}</b>
           <ChevronRight size={16} />
         </button>
       ))}

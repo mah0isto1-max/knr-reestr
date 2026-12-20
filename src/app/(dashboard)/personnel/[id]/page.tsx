@@ -4,7 +4,6 @@ import { PersonnelDossier } from '@/components/PersonnelDossier';
 import type {
   AwardReprimand,
   Formation,
-  Profession,
   Profile,
   Rank,
   RankHistoryEntry,
@@ -38,7 +37,6 @@ export default async function PersonnelDetailPage({
     { data: history },
     { data: awards },
     { data: vehicles },
-    { data: professions },
   ] = await Promise.all([
     supabase
       .from('profiles')
@@ -67,7 +65,6 @@ export default async function PersonnelDetailPage({
           : `assigned_profile_id.eq.${id},engineer_id.eq.${id}`
       )
       .order('updated_at', { ascending: false }),
-    supabase.from('professions').select('*').order('name', { ascending: true }),
   ]);
 
   return (
@@ -76,7 +73,6 @@ export default async function PersonnelDetailPage({
       allProfiles={(allProfiles as unknown as Profile[]) ?? []}
       ranks={(ranks as Rank[]) ?? []}
       formations={(formations as Formation[]) ?? []}
-      professions={(professions as Profession[]) ?? []}
       history={(history as RankHistoryEntry[]) ?? []}
       awards={(awards as AwardReprimand[]) ?? []}
       vehicles={(vehicles as Vehicle[]) ?? []}

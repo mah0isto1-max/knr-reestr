@@ -4,13 +4,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, RefreshCw, Upload, UserRound } from 'lucide-react';
 
 export type Skin = {
-  source: 'mojang' | 'custom';
+  source: 'mojang' | 'elyby' | 'custom';
+  cached?: boolean;
   png?: string;
   model?: 'classic' | 'slim';
   missing?: boolean;
   unavailable?: boolean;
 };
 
+const providers = { mojang: 'Mojang', elyby: 'Ely.by' } as const;
 const endpoint = '/api/knr-id/skin';
 
 async function getSkin(url: string, signal?: AbortSignal): Promise<Skin> {
@@ -212,30 +214,33 @@ export function SkinEditor({
   const [message, setMessage] = useState('');
   const [saved, setSaved] = useState(false);
   const active = draft || skin;
-  async function select(upload?: File) {
+  const provider = skin && skin.source !== 'custom' ? providers[skin.source] : '';
+  async function select(choice: File | keyof typeof providers) {
     setBusy(true);
     setMessage('');
     setSaved(false);
     try {
-      if (upload) {
-        const result = await readSkin(upload);
+      if (typeof choice !== 'string') {
+        const result = await readSkin(choice);
         setLegacy(result.legacy);
         preview({ png: result.png, source: 'custom', model: 'classic' });
       } else {
-        const result = await getSkin(endpoint + '?preview=mojang');
+        const result = await getSkin(endpoint + '?preview=' + choice);
         if (result.png) preview(result);
         else
           setMessage(
-            result.missing ? 'Для этого ника нет скина Mojang.' : 'Сервис Mojang временно недоступен.'
+            result.missing
+              ? 'Для этого ника нет скина ' + providers[choice] + '.'
+              : 'Сервис ' + providers[choice] + ' временно недоступен.'
           );
       }
     } catch (error) {
       setMessage(
-        upload
+        typeof choice !== 'string'
           ? error instanceof Error && error.name === 'Error'
             ? error.message
             : 'Не удалось прочитать PNG.'
-          : 'Не удалось загрузить скин Mojang.'
+          : 'Не удалось загрузить скин ' + providers[choice] + '.'
       );
     } finally {
       setBusy(false);
@@ -249,11 +254,11 @@ export function SkinEditor({
       const response = await fetch(endpoint, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(draft.source === 'custom' ? draft : { source: 'mojang' }),
+        body: JSON.stringify(draft.source === 'custom' ? draft : { source: draft.source }),
       });
       if (!response.ok) throw new Error();
       const result = await response.json();
-      setSkin(result.source === 'mojang' ? draft : result);
+      setSkin(result);
       preview(null);
       setSaved(true);
     } catch {
@@ -284,11 +289,13 @@ export function SkinEditor({
                 ? 'Сохранено'
                 : !skin
                   ? 'Загрузка…'
-                  : skin.png
-                    ? ''
-                    : skin.missing
-                      ? 'Скин не найден'
-                      : 'Mojang недоступен'}
+                  : skin.cached
+                    ? 'Сохранённая копия'
+                    : skin.png
+                      ? ''
+                      : skin.missing
+                        ? 'Скин не найден'
+                        : provider + ' недоступен'}
         </p>
       </div>
       <input
@@ -304,21 +311,24 @@ export function SkinEditor({
         }}
       />
       <div className="skin-sources">
-        <button
-          disabled={busy || !skin}
-          aria-pressed={active?.source === 'mojang'}
-          onClick={() => {
-            if (draft && skin?.source === 'mojang') {
-              preview(null);
-              setMessage('');
-            } else if (skin?.source === 'mojang') {
-              retry();
-              setSaved(false);
-            } else void select();
-          }}
-        >
-          {active?.source === 'mojang' ? skin?.png || draft ? <Check /> : <RefreshCw /> : null}Mojang
-        </button>
+        {(Object.keys(providers) as (keyof typeof providers)[]).map((source) => (
+          <button
+            key={source}
+            disabled={busy}
+            aria-pressed={active?.source === source}
+            onClick={() => {
+              if (skin?.source === source) {
+                if (draft) preview(null);
+                else retry();
+                setMessage('');
+                setSaved(false);
+              } else void select(source);
+            }}
+          >
+            {active?.source === source && (active.png ? <Check /> : <RefreshCw />)}
+            {providers[source]}
+          </button>
+        ))}
         <button
           disabled={busy}
           aria-pressed={active?.source === 'custom'}
@@ -341,7 +351,9 @@ export function SkinEditor({
       {message && <p role="alert">{message}</p>}
       {draft ? (
         <>
-          {draft.source === 'mojang' && <p>При сохранении свой PNG будет заменён скином Mojang.</p>}
+          {draft.source !== 'custom' && skin?.source === 'custom' && (
+            <p>Скин {providers[draft.source]} заменит загруженный PNG при сохранении.</p>
+          )}
           <div className="skin-actions">
             <button
               className="tool-button"
@@ -362,7 +374,9 @@ export function SkinEditor({
         <p>
           {skin?.source === 'custom'
             ? 'Нажмите «Свой PNG», чтобы заменить скин.'
-            : 'Mojang по игровому нику или PNG 64×64, 64×32 до 1 МБ.'}
+            : skin?.cached
+              ? 'Ely.by недоступен. Показана сохранённая копия скина.'
+              : 'Mojang и Ely.by ищут скин по нику Minecraft. Свой PNG — 64×64 или 64×32, до 1 МБ.'}
         </p>
       )}
     </div>

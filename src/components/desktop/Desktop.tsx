@@ -251,7 +251,7 @@ export function Desktop() {
   }
 
   return (
-    <main className="desktop" data-wall={prefs.wallpaper}>
+    <main className="knr-desktop" data-wall={prefs.wallpaper}>
       <div className="os-sky" aria-hidden="true" />
       <header className="os-bar">
         <h1>

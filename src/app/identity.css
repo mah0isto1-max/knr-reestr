@@ -377,56 +377,11 @@
   width: 16px;
   height: 16px;
 }
-.skin-actions,
-.id-records[open] ul {
+.skin-actions {
   animation: id-enter 0.25s var(--ease-out);
 }
 .os-account dt {
   flex-shrink: 0;
-}
-.id-notes {
-  margin-bottom: 12px;
-}
-.id-records summary {
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-  padding: 12px 9px;
-  border-radius: 10px;
-  gap: 12px;
-  list-style: none;
-  transition: background 0.2s;
-}
-.id-records summary::-webkit-details-marker {
-  display: none;
-}
-.id-records summary:hover,
-.id-records[open] summary {
-  background: var(--tint);
-}
-.id-records summary span {
-  margin-left: auto;
-  font-size: 13px;
-  color: var(--muted);
-}
-.id-records summary svg:last-child {
-  transition: transform 0.25s;
-}
-.id-records[open] summary svg:last-child {
-  transform: rotate(180deg);
-}
-.id-records li {
-  margin: 12px 8px 12px 18px;
-  padding-left: 18px;
-  border-left: 2px solid var(--line);
-  font-size: 13px;
-}
-.id-records b {
-  font-weight: 600;
-}
-.id-records p,
-.id-notes p {
-  white-space: pre-line;
 }
 @media (max-width: 480px) {
   .passport-photo {
@@ -636,7 +591,7 @@
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  padding: 9px 0;
+  padding: 7px 0;
   font-size: 14px;
 }
 .char-facts dt {
@@ -717,7 +672,6 @@
   opacity: 0.55;
 }
 .char-bio p,
-.id-bio,
 .journal-post > div:not(.id-row) {
   white-space: pre-line;
 }
@@ -984,10 +938,6 @@
 .profile-person .studio-view {
   height: 310px;
 }
-.profile-person .id-row h3 {
-  font-size: 19px;
-  letter-spacing: -0.025em;
-}
 .profile-studio {
   display: block;
   border-radius: 10px;
@@ -1009,9 +959,7 @@
   font-size: 13px;
   padding: 6px 0;
 }
-.id-profile .id-records summary {
-  padding-block: 9px;
-}
+
 .journal,
 .journal-post {
   display: grid;
@@ -1185,5 +1133,59 @@
   }
   .studio-settings .skin-actions button {
     font-size: 12px;
+  }
+}
+
+.profession-catalog {
+  font-size: 12px;
+  color: var(--muted);
+}
+.profession-catalog summary {
+  cursor: pointer;
+}
+.profession-catalog > :not(summary) {
+  margin-top: 8px;
+}
+.profession-catalog .id-row span {
+  flex: 1;
+}
+.character-sheet fieldset:disabled .signing {
+  pointer-events: none;
+}
+.character-sheet .id-edit {
+  flex-shrink: 0;
+}
+.knr-id .os-account .citizen-link,
+.knr-id .os-account .citizen-link svg {
+  color: var(--accent);
+}
+.citizen-link svg:last-child {
+  margin-left: auto;
+}
+@media (max-width: 480px) {
+  .skin-sources {
+    gap: 5px;
+  }
+  .skin-sources button {
+    font-size: 12px;
+    gap: 4px;
+    white-space: nowrap;
+    padding-inline: 2px;
+  }
+  .skin-sources svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+@media (max-width: 360px) {
+  .skin-sources button {
+    font-size: 11px;
+  }
+  .skin-sources svg {
+    display: none;
+  }
+  .character-sheet .id-edit {
+    font-size: 12px;
+    gap: 4px;
   }
 }

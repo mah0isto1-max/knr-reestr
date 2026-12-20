@@ -43,6 +43,31 @@ async function mojangSkin(nick: string) {
   return texture(Buffer.from(await image.arrayBuffer()), skin.metadata?.model === 'slim');
 }
 
+async function elySkin(nick: string) {
+  if (!/^[a-zA-Z0-9_]{1,16}$/.test(nick)) return null;
+  const signal = AbortSignal.timeout(7000);
+  const get = (url: string) => fetch(url, { signal, redirect: 'error', next: { revalidate: 300 } });
+  const response = await get('https://skinsystem.ely.by/textures/' + nick);
+  if (response.status === 204 || response.status === 404) return null;
+  if (!response.ok) throw new Error('Ely.by lookup failed');
+  const { SKIN } = await response.json();
+  if (!SKIN?.url) return null;
+  // Ely.by can proxy a Mojang skin. Only use recognised texture IDs over HTTPS.
+  const local = /^https?:\/\/ely\.by\/storage\/skins\/([a-f0-9]{32,64})\.png$/i.exec(SKIN.url);
+  const official = /^https?:\/\/textures\.minecraft\.net\/texture\/([a-f0-9]{32,64})$/i.exec(SKIN.url);
+  const url = local
+    ? 'https://ely.by/storage/skins/' + local[1] + '.png'
+    : official
+      ? 'https://textures.minecraft.net/texture/' + official[1]
+      : null;
+  if (!url) throw new Error('Unknown texture provider');
+  const image = await get(url);
+  if (image.status === 404) return null;
+  if (!image.ok || Number(image.headers.get('content-length')) > 1024 * 1024)
+    throw new Error('Ely.by image unavailable');
+  return texture(Buffer.from(await image.arrayBuffer()), SKIN.metadata?.model === 'slim');
+}
+
 export async function GET(request: NextRequest) {
   const viewer = await getViewer();
   if (!viewer) return reply({}, 401);
@@ -52,18 +77,26 @@ export async function GET(request: NextRequest) {
   const db = await createServerSupabaseClient();
   const { data, error } = await db
     .from('knr_passports')
-    .select('skin_png, skin_model, profile:profiles!inner(minecraft_nick)')
+    .select('skin_source, skin_png, skin_model, profile:profiles!inner(minecraft_nick)')
     .eq('profile_id', profileId)
     .maybeSingle();
   if (error || !data) return reply({}, error ? 500 : 404);
-  if (data.skin_png && params.get('preview') !== 'mojang')
+  const requested = params.get('preview');
+  if (requested && requested !== 'mojang' && requested !== 'elyby') return reply({}, 400);
+  if (!requested && data.skin_source !== 'elyby' && data.skin_png)
     return reply({ source: 'custom', png: data.skin_png, model: data.skin_model });
+  const source = requested || (data.skin_source === 'elyby' ? 'elyby' : 'mojang');
   const owner = Array.isArray(data.profile) ? data.profile[0] : data.profile;
+  const snapshot =
+    !requested && source === 'elyby' && data.skin_png
+      ? { png: data.skin_png, model: data.skin_model, cached: true }
+      : {};
   try {
-    const skin = await mojangSkin(owner.minecraft_nick);
-    return reply({ source: 'mojang', ...skin, ...(!skin && { missing: true }) });
+    const skin =
+      source === 'elyby' ? await elySkin(owner.minecraft_nick) : await mojangSkin(owner.minecraft_nick);
+    return reply(skin ? { source, ...skin } : { source, ...snapshot, missing: true });
   } catch {
-    return reply({ source: 'mojang', unavailable: true });
+    return reply({ source, ...snapshot, unavailable: true });
   }
 }
 
@@ -72,21 +105,38 @@ export async function PUT(request: NextRequest) {
   if (!viewer) return reply({}, 401);
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') return reply({}, 415);
   if (Number(request.headers.get('content-length')) > 41000) return reply({}, 413);
+  const body = await request.json().catch(() => null);
+  const source = body?.source;
   let skin;
-  try {
-    const body = await request.json();
-    if (body.source === 'custom' && typeof body.png === 'string' && body.png.length <= 40000) {
+  if (source === 'custom') {
+    if (typeof body.png !== 'string' || body.png.length > 40000) return reply({}, 400);
+    try {
       skin = await texture(Buffer.from(body.png, 'base64'), body.model === 'slim');
-    } else if (body.source !== 'mojang') return reply({}, 400);
-  } catch {
-    return reply({}, 400);
-  }
-  // Only the authenticated owner can change their own texture, even with registry access.
+    } catch {
+      return reply({}, 400);
+    }
+  } else if (source === 'elyby' || source === 'mojang') {
+    // Look up the signed-in player's skin again. Never accept a provider URL or nickname from the client.
+    try {
+      skin =
+        source === 'elyby'
+          ? await elySkin(viewer.minecraft_nick)
+          : await mojangSkin(viewer.minecraft_nick);
+    } catch {
+      return reply({}, 503);
+    }
+    if (!skin) return reply({}, 404);
+  } else return reply({}, 400);
+
   const { error } = await createAdminClient()
     .from('knr_passports')
-    .update({ skin_png: skin?.png ?? null, skin_model: skin?.model ?? 'classic' })
+    .update({
+      skin_source: source,
+      skin_png: source === 'mojang' ? null : skin.png,
+      skin_model: skin.model,
+    })
     .eq('profile_id', viewer.id)
     .select('profile_id')
     .single();
-  return error ? reply({}, 500) : reply(skin ? { source: 'custom', ...skin } : { source: 'mojang' });
+  return error ? reply({}, 500) : reply({ source, ...skin });
 }

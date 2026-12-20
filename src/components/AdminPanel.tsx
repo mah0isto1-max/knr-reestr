@@ -36,7 +36,6 @@ import type {
   Formation,
   MapLayer,
   PermissionKey,
-  Profession,
   Profile,
   Rank,
   RankPermissions,
@@ -50,7 +49,6 @@ interface AdminPanelProps {
   initialAccessRequests?: AccessRequest[];
   initialDiscordSettings?: DiscordSettings | null;
   initialDefaultPermissions?: Partial<RankPermissions> | null;
-  initialProfessions?: Profession[];
 }
 
 type AdminTab = 'accounts' | 'requests' | 'ranks' | 'formations' | 'layers' | 'discord';
@@ -63,7 +61,6 @@ export function AdminPanel({
   initialAccessRequests = [],
   initialDiscordSettings = null,
   initialDefaultPermissions = null,
-  initialProfessions = [],
 }: AdminPanelProps) {
   const router = useRouter();
   const { profile: actor, refreshProfile } = useAuth();
@@ -161,9 +158,6 @@ export function AdminPanel({
     ...(initialDefaultPermissions ?? {}),
   });
   const [savingUnranked, setSavingUnranked] = useState(false);
-  const [professions, setProfessions] = useState<Profession[]>(initialProfessions);
-  const [newProfName, setNewProfName] = useState('');
-  const [newProfDesc, setNewProfDesc] = useState('');
 
   const [newFormName, setNewFormName] = useState('');
   const [newFormMaxMembers, setNewFormMaxMembers] = useState('3');
@@ -454,52 +448,6 @@ export function AdminPanel({
       setNewRankName('');
       setNewRankDesc('');
     }
-  }
-
-  async function handleCreateProfession(e: React.FormEvent) {
-    e.preventDefault();
-    const cleanName = newProfName.trim();
-    if (!cleanName) return;
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from('professions')
-      .insert({
-        name: cleanName,
-        description: newProfDesc.trim(),
-      })
-      .select('*')
-      .single();
-    if (error) {
-      showNotice(`Ошибка: ${error.message}`);
-      return;
-    }
-    if (data) {
-      setProfessions((prev) =>
-        [...prev, data as Profession].sort((a, b) => a.name.localeCompare(b.name))
-      );
-      setNewProfName('');
-      setNewProfDesc('');
-      showNotice(`Профессия «${cleanName}» добавлена.`);
-      router.refresh();
-    }
-  }
-
-  function handleDeleteProfession(pr: Profession) {
-    setDialog({
-      title: `Удалить профессию «${pr.name}»?`,
-      description: 'Профессия исчезнет из списка выбора при редактировании личных дел.',
-      confirmLabel: 'Удалить',
-      onConfirm: async () => {
-        setDialog(null);
-        const supabase = createClient();
-        const { error } = await supabase.from('professions').delete().eq('id', pr.id);
-        if (!error) {
-          setProfessions((prev) => prev.filter((item) => item.id !== pr.id));
-          showNotice(`Профессия «${pr.name}» удалена.`);
-          router.refresh();
-        }
-      },
-    });
   }
 
   function handleDeleteRank(rank: Rank) {
@@ -1299,80 +1247,6 @@ export function AdminPanel({
                 </div>
               )}
             </div>
-          </div>
-
-          {/* Professions (visual-only roles, no permissions) */}
-          <div className="panel p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-ink/[0.08]">
-              <div>
-                <h2 className="text-[11px] font-mono uppercase tracking-[0.16em] text-ink">
-                  Профессии
-                </h2>
-                <p className="text-xs text-muted mt-0.5">
-                  Визуальные профессии для личных дел и состава (без прав доступа).
-                </p>
-              </div>
-              <span className="mono-pill text-[10px]">{professions.length} шт.</span>
-            </div>
-
-            <form
-              onSubmit={handleCreateProfession}
-              className="grid grid-cols-1 sm:grid-cols-3 gap-3"
-            >
-              <input
-                type="text"
-                required
-                value={newProfName}
-                onChange={(e) => setNewProfName(e.target.value)}
-                placeholder="Название профессии"
-                className="tactical-input text-xs"
-              />
-              <input
-                type="text"
-                value={newProfDesc}
-                onChange={(e) => setNewProfDesc(e.target.value)}
-                placeholder="Краткое описание"
-                className="tactical-input text-xs"
-              />
-              <button
-                type="submit"
-                className="btn-primary px-4 py-2 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" /> Добавить профессию
-              </button>
-            </form>
-
-            {professions.length === 0 ? (
-              <div className="text-xs font-mono text-muted py-4 text-center">
-                Профессии пока не созданы.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                {professions.map((pr) => (
-                  <div
-                    key={pr.id}
-                    className="p-3.5 rounded-xl bg-ink/[0.02] border border-ink/[0.07] flex items-start justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-xs font-medium text-ink truncate">{pr.name}</div>
-                      {pr.description && (
-                        <div className="text-[11px] text-muted mt-0.5 leading-snug">
-                          {pr.description}
-                        </div>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteProfession(pr)}
-                      title="Удалить профессию"
-                      className="btn-secondary p-1.5 text-muted hover:text-ink shrink-0 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
           </div>
         );

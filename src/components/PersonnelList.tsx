@@ -75,7 +75,7 @@ export function PersonnelList({
         if (statusFilter !== 'all' && p.status !== statusFilter) return false;
         if (q) {
           const hay =
-            `${p.minecraft_nick} ${p.callsign ?? ''} ${p.username ?? ''} ${p.rank?.name ?? ''} ${p.secondary_rank ?? ''} ${p.formation?.name ?? ''}`.toLowerCase();
+            `${p.minecraft_nick} ${p.callsign ?? ''} ${p.username ?? ''} ${p.rank?.name ?? ''} ${p.formation?.name ?? ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -304,11 +304,6 @@ export function PersonnelList({
                           <span className="mono-pill text-ink">
                             {p.rank?.name || 'Без звания'}
                           </span>
-                          {p.secondary_rank && (
-                            <span className="mono-pill text-soft border-ink/15">
-                              {p.secondary_rank}
-                            </span>
-                          )}
                         </div>
                       </td>
 
@@ -476,9 +471,7 @@ function CommandHierarchyTree({
               )}
             </div>
             <div className="text-[11px] font-mono text-muted mt-0.5 truncate">
-              {node.secondary_rank
-                ? node.secondary_rank
-                : node.formation
+              {node.formation
                 ? node.formation.name
                 : node.callsign || 'Без формирования'}
               {deputy ? ` · Зам: ${deputy.minecraft_nick}` : ''}

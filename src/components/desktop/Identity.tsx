@@ -64,7 +64,7 @@ export function Identity({ profile }: { profile: Profile }) {
                 placeholder
               ) : t === 'account' ? (
                 <PlayerProfile
-                  profile={profile}
+                  passport={() => open('passport')}
                   skin={skin.skin}
                   record={record}
                   studio={() => open('studio')}
