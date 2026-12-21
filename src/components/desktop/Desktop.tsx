@@ -9,6 +9,7 @@ import { KnrBoxLogo } from '@/components/Icons';
 import { useAuth } from '@/components/AuthProvider';
 import { apps, type AppId } from '@/lib/apps';
 import { defaults, preferenceKey, readPreferences, type Preferences } from './preferences';
+import { Publications } from './Publications';
 import { Organizations } from './Organizations';
 import { Employment } from './Employment';
 import { useInbox } from './Inbox';
@@ -17,6 +18,8 @@ import { Account, Notifications, Settings } from './Windows';
 const panels = {
   login: 'Вход в KNR OS',
   profile: 'KNR ID',
+  laws: apps.laws.title,
+  news: apps.news.title,
   organizations: apps.organizations.title,
   employment: apps.employment.title,
   settings: 'Настройки',
@@ -128,6 +131,8 @@ function WindowFrame({
           panel !== 'profile' &&
           panel !== 'employment' &&
           panel !== 'organizations' &&
+          panel !== 'laws' &&
+          panel !== 'news' &&
           event.target === event.currentTarget
         )
           close();
@@ -192,7 +197,8 @@ function AppSearch({ order, launch }: { order: AppId[]; launch: (id: AppId) => v
 export function Desktop() {
   const router = useRouter();
   const { profile } = useAuth();
-  const query = useSearchParams().get('app');
+  const params = useSearchParams();
+  const query = params.get('app');
   const panel =
     query === 'login' && profile
       ? 'profile'
@@ -219,7 +225,8 @@ export function Desktop() {
     const path = apps[id].path;
     if (path) {
       if (!profile) open('login', path);
-      else if (id === 'employment' || id === 'organizations') open(id);
+      else if (id === 'employment' || id === 'organizations' || id === 'laws' || id === 'news')
+        open(id);
       else if (panel) router.replace(path);
       else router.push(path);
     } else if (id === 'settings' || id === 'profile') {
@@ -348,6 +355,26 @@ export function Desktop() {
           {panel === 'profile' && (
             <Account profile={profile} login={() => open('login', '/?app=profile')} />
           )}
+          {(panel === 'laws' || panel === 'news') &&
+            (profile ? (
+              <Publications kind={panel} key={profile.id} profile={profile} />
+            ) : (
+              <div className="os-guest">
+                <p>Войдите, чтобы читать публикации.</p>
+                <button
+                  className="btn-primary"
+                  onClick={() =>
+                    open(
+                      'login',
+                      apps[panel].path +
+                        (params.get('id') ? '&id=' + encodeURIComponent(params.get('id')!) : '')
+                    )
+                  }
+                >
+                  Войти в KNR OS
+                </button>
+              </div>
+            ))}
           {panel === 'organizations' &&
             (profile ? (
               <Organizations key={profile.id} profile={profile} />

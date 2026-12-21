@@ -1,4 +1,13 @@
-import { Building2, BriefcaseBusiness, IdCard, Map, Settings, Shield } from 'lucide-react';
+import {
+  BookOpen,
+  Newspaper,
+  Building2,
+  BriefcaseBusiness,
+  IdCard,
+  Map,
+  Settings,
+  Shield,
+} from 'lucide-react';
 import type { AppId } from '@/lib/apps';
 
 const icons = {
@@ -7,6 +16,8 @@ const icons = {
   profile: IdCard,
   employment: BriefcaseBusiness,
   organizations: Building2,
+  laws: BookOpen,
+  news: Newspaper,
   settings: Settings,
 };
 

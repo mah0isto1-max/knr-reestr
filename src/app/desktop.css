@@ -137,8 +137,8 @@ main.knr-desktop {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: clamp(42px, 7.2vh, 86px);
-  padding: 24px 16px clamp(75px, 13vh, 164px);
+  gap: clamp(24px, 5.4vh, 64px);
+  padding: 24px 16px clamp(36px, 8vh, 100px);
 }
 .os-clock {
   text-align: center;
@@ -161,11 +161,11 @@ main.knr-desktop {
 .os-clock > div { min-height: 1.5em; }
 .os-clock > div::first-letter { text-transform: uppercase; }
 .os-grid {
-  width: min(100%, clamp(810px, 108vh, 1080px));
+  width: min(100%, clamp(565px, 80vh, 750px));
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: start;
-  row-gap: clamp(28px, 4.5vh, 58px);
+  row-gap: clamp(22px, 3.6vh, 40px);
   justify-items: center;
 }
 .os-app {
@@ -198,6 +198,8 @@ main.knr-desktop {
 .app-art svg { width: 48%; height: 48%; }
 .app-art[data-icon=army] { --tile: #243e78; --glyph: #adcfff; }
 .app-art[data-icon=map] { --tile: #104d53; --glyph: #8fe9d7; }
+.app-art[data-icon=laws] { --tile: #2a455e; --glyph: #b7dcfa; }
+.app-art[data-icon=news] { --tile: #56364c; --glyph: #ffbdd8; }
 .app-art[data-icon=organizations] { --tile: #423665; --glyph: #d9c3ff; }
 .app-art[data-icon=employment] { --tile: #58412f; --glyph: #ffcf97; }
 .app-art[data-icon=profile] { --tile: #2c407a; --glyph: #b2c6ff; }
@@ -357,11 +359,12 @@ main.knr-desktop {
   .os-user { height: 36px; padding: 0 13px; margin-left: 5px; font-size: 13px; }
   .os-user:has(.os-monogram) { padding: 3px; }
   .os-user .os-monogram + span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
-  .os-center { gap: 8svh; padding-inline: 8px; }
+  .os-center { gap: 5svh; padding-inline: 8px; }
   .os-clock time { font-size: clamp(55px, 16vw, 76px); }
   .os-app .app-art { width: min(16vw, 74px); }
   .os-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: 3svh; }
   .os-grid .os-app { grid-column: span 2; }
+  .os-grid .os-app:nth-child(7) { grid-column: 2 / span 2; }
 
   .os-app { font-size: clamp(11px, 3.2vw, 14px); gap: 9px; }
   .os-find { width: auto; justify-content: center; padding: 0 18px; font-size: 13px; height: 42px; }

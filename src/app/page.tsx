@@ -7,6 +7,7 @@ import './civic.css';
 import './community.css';
 import './employment.css';
 import './organizations.css';
+import './publications.css';
 
 export const dynamic = 'force-dynamic';
 

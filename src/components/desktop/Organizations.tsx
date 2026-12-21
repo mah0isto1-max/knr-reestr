@@ -307,6 +307,9 @@ export function Organizations({ profile }: { profile: Profile }) {
                       <a className="btn-primary" href={'/?app=employment&organization=' + id}>
                         Вакансии <ArrowUpRight size={16} />
                       </a>
+                      <a className="tool-button" href={'/?app=news&organization=' + id}>
+                        Новости
+                      </a>
                       {manage && (
                         <>
                           <a

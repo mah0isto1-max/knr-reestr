@@ -13,6 +13,12 @@ export const apps = {
     path: '/?app=organizations',
     keywords: 'предприятия компании бизнес руководители сотрудники',
   },
+  laws: {
+    title: 'Законы',
+    path: '/?app=laws',
+    keywords: 'статьи кодекс конституция указы постановления',
+  },
+  news: { title: 'Новости', path: '/?app=news', keywords: 'пресса события объявления публикации' },
   settings: { title: 'Настройки', path: null, keywords: 'обои темы оформление значки' },
 } as const;
 
@@ -26,6 +32,7 @@ export function loginDestination(next: string | null) {
     (Object.values(apps).some((app) => app.path === next) ||
       ['/admin', '/map', '/personnel', '/transport', '/grants'].includes(next) ||
       next === '/?app=profile' ||
+      /^\/\?app=(?:news|laws)&id=[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(next) ||
       /^\/personnel\/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(next))
   )
     return next;
