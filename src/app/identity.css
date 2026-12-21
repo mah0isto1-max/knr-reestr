@@ -783,10 +783,73 @@
   flex: 1;
   min-width: 0;
   width: 100%;
-  height: 22px;
-  accent-color: var(--accent);
+  height: 30px;
+  appearance: none;
+  padding: 0;
+  margin: 0;
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--line) var(--fill)) center /
+    100% 5px no-repeat;
   cursor: pointer;
+  touch-action: pan-y;
 }
+.knr-id input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--base);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 1px 6px #0003;
+  transition: transform 0.16s;
+}
+.knr-id input[type='range']::-moz-range-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--base);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 1px 6px #0003;
+  transition: transform 0.16s;
+}
+.knr-id input[type='range']:is(:hover, :active)::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+.knr-id input[type='range']:is(:hover, :active)::-moz-range-thumb {
+  transform: scale(1.2);
+}
+.knr-id input[type='range']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+.pose-thumb {
+  flex: none;
+  width: 42px;
+  height: 44px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 3px #0003);
+}
+.pose-list button:has(.pose-thumb) {
+  padding: 4px;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.pose-list button[aria-pressed='true'] .pose-thumb {
+  filter: drop-shadow(0 1px 5px color-mix(in srgb, var(--accent) 40%, transparent));
+}
+@media (max-width: 480px) {
+  .pose-thumb {
+    width: 33px;
+  }
+}
+
 .studio-rotation {
   display: grid;
   gap: 9px;

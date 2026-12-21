@@ -1,0 +1,505 @@
+'use client';
+import { useState, useEffect, useRef } from 'react';
+import {
+  BriefcaseBusiness,
+  Plus,
+  RotateCw,
+  MapPin,
+  Clock3,
+  Search,
+  SlidersHorizontal,
+  Building2,
+} from 'lucide-react';
+import type { IdentityRecord } from '@/lib/knr-id';
+import { useCivic } from './Civic';
+import { WorkBook } from './WorkBook';
+
+type Vacancy = {
+  id: string;
+  mine: boolean;
+  active: boolean;
+  title: string;
+  employer: string;
+  description: string;
+  sector: string;
+  schedule: string;
+  city: string | null;
+  pay: string;
+  beginners: boolean;
+  created_at: string;
+};
+const states = { accepted: 'Принят', declined: 'Отклонён', pending: 'На рассмотрении' };
+type Application = {
+  id: string;
+  vacancy: string;
+  mine: boolean;
+  nick: string;
+  state: keyof typeof states;
+  message: string;
+  reason: string;
+};
+type Board = { vacancies: Vacancy[]; applications: Application[] };
+const schedules = ['Сменный', 'Свободный', 'По вызову', 'Постоянный'],
+  sectors = ['Государственное', 'Частное'];
+const sections = ['Вакансии', 'Моя работа', 'Мои отклики', 'Кабинет работодателя'];
+const options = (values: string[]) => values.map((v) => <option key={v}>{v}</option>);
+const api = '/api/knr-id/employment';
+function formValues(form: HTMLFormElement) {
+  return Object.fromEntries(new FormData(form));
+}
+export function Employment({ doc, active }: { doc: IdentityRecord; active: boolean }) {
+  const { manager, data, refresh } = useCivic();
+  const [board, setBoard] = useState<Board | null>(null),
+    [tab, setTab] = useState(0),
+    [editing, edit] = useState('');
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(''),
+    [revision, reload] = useState(0);
+  const [search, query] = useState(''),
+    [schedule, plan] = useState(''),
+    [sector, industry] = useState(''),
+    [beginner, toggle] = useState(false),
+    [pay, salary] = useState('');
+  const [expanded, expand] = useState(false);
+  const alert = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) alert.current?.scrollIntoView({ block: 'nearest' });
+  }, [error]);
+  const version = useRef(0);
+  useEffect(() => {
+    if (!active) return;
+    const seq = ++version.current;
+    const controller = new AbortController();
+    fetch(api, { signal: controller.signal, cache: 'no-store' })
+      .then(async (r) => {
+        if (!r.ok) throw Error();
+        const next = await r.json();
+        if (seq === version.current) {
+          setBoard(next);
+          setError('');
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted && seq === version.current)
+          setError('Не удалось загрузить вакансии. Обновите список.');
+      });
+    return () => controller.abort();
+  }, [active, revision]);
+  function open(i: number) {
+    setTab(i);
+    edit('');
+    setError('');
+    if (i === 1) refresh();
+  }
+  async function send(action: string, fields: Record<string, unknown>) {
+    if (busy) return;
+    ++version.current;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch(api, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...fields, action }),
+      });
+      const next = await res.json();
+      if (!res.ok) {
+        setError(next.error);
+        return;
+      }
+      setBoard(next);
+      edit('');
+      if (action === 'publish') open(3);
+      if (action === 'apply') open(2);
+      if (action === 'accept') refresh();
+    } catch {
+      setError('Проверьте соединение и обновите список.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  const jobs = board?.vacancies ?? [],
+    responses = board?.applications ?? [];
+  const mine = responses.filter((a) => a.mine);
+  const visible = jobs.filter((j) =>
+    tab === 3
+      ? j.active
+      : tab === 2
+        ? mine.some((a) => a.vacancy === j.id)
+        : j.active &&
+          (!beginner || j.beginners) &&
+          (!schedule || j.schedule === schedule) &&
+          (!sector || j.sector === sector) &&
+          (!pay || j.pay === pay) &&
+          [j.title, j.employer, j.description, j.city]
+            .join(' ')
+            .toLowerCase()
+            .includes(search.toLowerCase().trim())
+  );
+  const reset = () => {
+    query('');
+    toggle(false);
+    salary('');
+    industry('');
+    plan('');
+  };
+  const filters = (
+    <div className="id-side civic-panel job-filters" data-expanded={expanded}>
+      <h3>
+        <SlidersHorizontal size={16} />
+        Фильтры
+      </h3>
+      {(
+        [
+          ['Оплата', pay, salary, Array.from(new Set(jobs.filter((j) => j.active).map((j) => j.pay)))],
+          ['График', schedule, plan, schedules],
+          ['Тип предприятия', sector, industry, sectors],
+        ] as const
+      ).map(([label, value, set, values]) => (
+        <label key={label}>
+          {label}
+          <select className="tactical-input" value={value} onChange={(e) => set(e.target.value)}>
+            <option value="">Все варианты</option>
+            {options(values)}
+          </select>
+        </label>
+      ))}
+      <label className="job-check">
+        <input type="checkbox" checked={beginner} onChange={(e) => toggle(e.target.checked)} />
+        Для новичков
+      </label>
+      <button className="id-edit" onClick={reset}>
+        Сбросить фильтры
+      </button>
+    </div>
+  );
+  return (
+    <section className="jobs civic-stack">
+      <div className="job-row">
+        <h2>
+          <BriefcaseBusiness size={22} />
+          Центр занятости
+        </h2>
+        <button
+          className="tool-button"
+          aria-label="Обновить вакансии"
+          disabled={busy}
+          onClick={() => {
+            reload((i) => i + 1);
+            refresh();
+          }}
+        >
+          <RotateCw size={16} />
+        </button>
+        {manager && editing !== 'new' && (
+          <button
+            className="btn-primary"
+            onClick={() => {
+              open(3);
+              edit('new');
+            }}
+          >
+            <Plus size={16} />
+            Разместить вакансию
+          </button>
+        )}
+      </div>
+      <nav>
+        {sections.map((s, i) => {
+          const count =
+            i === 2
+              ? mine.length
+              : i === 3
+                ? responses.filter((a) => !a.mine && a.state === 'pending').length
+                : 0;
+          return i !== 3 || manager ? (
+            <button key={s} aria-pressed={tab === i} onClick={() => open(i)}>
+              {s}
+              {!!count && <b>{count}</b>}
+            </button>
+          ) : null;
+        })}
+      </nav>
+      {error && (
+        <p ref={alert} className="civic-error" role="alert">
+          {error}
+        </p>
+      )}
+      {tab === 1 ? (
+        <WorkBook doc={doc} />
+      ) : editing === 'new' && manager ? (
+        <form
+          className="id-side civic-panel civic-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const values = formValues(e.currentTarget);
+            void send('publish', { ...values, beginners: !!values.beginners });
+          }}
+        >
+          <h3>Новая вакансия</h3>
+          <div className="civic-pair">
+            <label>
+              Должность
+              <input className="tactical-input" required name="title" maxLength={64} />
+            </label>
+            <label>
+              Организация
+              <input className="tactical-input" required name="employer" maxLength={80} />
+            </label>
+            <label>
+              Тип предприятия
+              <select className="tactical-input" name="sector">
+                {options(sectors)}
+              </select>
+            </label>
+            <label>
+              Город
+              <select className="tactical-input" name="city">
+                <option value="">Вся КНР</option>
+                {data?.cities.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              График
+              <select className="tactical-input" name="schedule">
+                {options(schedules)}
+              </select>
+            </label>
+            <label>
+              Оплата
+              <input
+                name="pay"
+                required
+                className="tactical-input"
+                maxLength={48}
+                placeholder="30 ар за смену"
+              />
+            </label>
+          </div>
+          <label>
+            Обязанности и условия
+            <textarea className="tactical-input" required name="description" maxLength={600} />
+          </label>
+          <label className="job-check">
+            <input type="checkbox" name="beginners" />
+            Для новичков
+          </label>
+          <div className="skin-actions">
+            <button type="button" className="tool-button" onClick={() => edit('')}>
+              Отмена
+            </button>
+            <button className="btn-primary" disabled={busy}>
+              Опубликовать
+            </button>
+          </div>
+        </form>
+      ) : !board ? (
+        !error && <p>Загрузка вакансий…</p>
+      ) : (
+        <div className={tab === 0 ? 'job-grid' : ''}>
+          {tab === 0 && (
+            <>
+              <button
+                className="filter-toggle"
+                aria-expanded={expanded}
+                onClick={() => expand(!expanded)}
+              >
+                <SlidersHorizontal size={15} />
+                {expanded ? 'Скрыть фильтры' : 'Фильтры'} · Найдено {visible.length}
+              </button>
+              {filters}
+            </>
+          )}
+          <div className="civic-stack">
+            {tab === 0 && (
+              <div className="job-search">
+                <Search size={16} />
+                <input
+                  type="search"
+                  aria-label="Поиск вакансий"
+                  className="tactical-input"
+                  value={search}
+                  placeholder="Должность, организация или город"
+                  onChange={(e) => query(e.target.value)}
+                />
+                <span>Найдено {visible.length}</span>
+              </div>
+            )}
+            {!visible.length && (
+              <div className="civic-empty">
+                <BriefcaseBusiness />
+                <h3>
+                  {tab === 2
+                    ? 'Вы ещё не откликались'
+                    : jobs.some((j) => j.active)
+                      ? 'Ничего не найдено'
+                      : 'Свободных вакансий пока нет'}
+                </h3>
+                {tab === 2 ? (
+                  <button className="id-edit" onClick={() => open(0)}>
+                    Посмотреть вакансии
+                  </button>
+                ) : tab === 0 && jobs.some((j) => j.active) ? (
+                  <button className="id-edit" onClick={reset}>
+                    Сбросить фильтры
+                  </button>
+                ) : null}
+              </div>
+            )}
+            {visible.map((j) => {
+              const own = mine.find((a) => a.vacancy === j.id);
+              const candidates = responses.filter((a) => a.vacancy === j.id && !a.mine);
+              return (
+                <article className="id-side civic-panel job-card" key={j.id}>
+                  <div className="job-row">
+                    <h3>{j.title}</h3>
+                    {j.beginners && (
+                      <span className="civic-tag" data-ok="true">
+                        Для новичков
+                      </span>
+                    )}
+                    <strong>{j.pay}</strong>
+                  </div>
+                  <div className="job-info">
+                    <span>
+                      <Building2 />
+                      {j.employer} · {j.sector}
+                    </span>
+                    <span>
+                      <MapPin />
+                      {j.city || 'Вся КНР'}
+                    </span>
+                    <span>
+                      <Clock3 />
+                      {j.schedule}
+                    </span>
+                  </div>
+                  <p>{j.description}</p>
+                  <div className="job-row">
+                    <small>
+                      {j.active
+                        ? 'Опубликовано ' + new Date(j.created_at).toLocaleDateString('ru-RU')
+                        : 'Вакансия закрыта'}
+                    </small>
+                    {tab === 3 ? (
+                      <button
+                        className="id-edit"
+                        disabled={busy}
+                        onClick={() =>
+                          editing === j.id ? send('close', { vacancy: j.id }) : edit(j.id)
+                        }
+                      >
+                        {editing === j.id ? 'Подтвердить закрытие' : 'Закрыть вакансию'}
+                      </button>
+                    ) : own ? (
+                      <span className="civic-tag" data-ok={own.state === 'accepted'}>
+                        {states[own.state]}
+                      </span>
+                    ) : j.mine ? (
+                      <small>Ваша вакансия</small>
+                    ) : doc.citizenship !== 'issued' ? (
+                      <small>Для отклика нужен паспорт КНР</small>
+                    ) : (
+                      editing !== j.id && (
+                        <button className="btn-primary" onClick={() => edit(j.id)}>
+                          Откликнуться
+                        </button>
+                      )
+                    )}
+                  </div>
+                  {tab === 0 && editing === j.id && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void send('apply', { vacancy: j.id, ...formValues(e.currentTarget) });
+                      }}
+                    >
+                      <textarea
+                        name="message"
+                        aria-label="Сопроводительное письмо"
+                        className="tactical-input"
+                        maxLength={400}
+                        placeholder="Расскажите о себе и своём опыте (необязательно)"
+                      />
+                      <div className="skin-actions">
+                        <button type="button" onClick={() => edit('')}>
+                          Отмена
+                        </button>
+                        <button className="btn-primary" disabled={busy}>
+                          Отправить отклик
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                  {(tab === 3 ? candidates : tab === 2 && own ? [own] : []).map((a) => {
+                    const params = { vacancy: j.id, id: a.id };
+                    return (
+                      <div key={a.id} className="job-review">
+                        {!a.mine && (
+                          <b>
+                            {a.nick} · {states[a.state]}
+                          </b>
+                        )}
+                        {a.message && <p>{a.message}</p>}
+                        {a.reason && <p>Причина отказа — {a.reason}</p>}
+                        {a.state === 'pending' &&
+                          (a.mine ? (
+                            <button
+                              disabled={busy}
+                              className="id-edit"
+                              onClick={() => send('withdraw', params)}
+                            >
+                              Отозвать отклик
+                            </button>
+                          ) : editing === a.id ? (
+                            <form
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                void send('decline', { ...params, ...formValues(e.currentTarget) });
+                              }}
+                            >
+                              <input
+                                className="tactical-input"
+                                name="reason"
+                                required
+                                maxLength={240}
+                                placeholder="Причина отказа"
+                                aria-label="Причина отказа"
+                              />
+                              <button disabled={busy} className="id-edit">
+                                Подтвердить отказ
+                              </button>{' '}
+                              <button type="button" onClick={() => edit('')}>
+                                Отмена
+                              </button>
+                            </form>
+                          ) : (
+                            <div className="skin-actions">
+                              <button className="id-edit" onClick={() => edit(a.id)}>
+                                Отклонить
+                              </button>
+                              <button
+                                disabled={busy}
+                                className="btn-primary"
+                                onClick={() => send('accept', params)}
+                              >
+                                Принять на работу
+                              </button>
+                            </div>
+                          ))}
+                      </div>
+                    );
+                  })}
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -5,6 +5,7 @@ import './desktop.css';
 import './identity.css';
 import './civic.css';
 import './community.css';
+import './employment.css';
 
 export const dynamic = 'force-dynamic';
 

@@ -11,7 +11,7 @@ import { AvatarStudio } from './AvatarStudio';
 
 import { CivicContext, useCivicState } from './Civic';
 import { Cities } from './Cities';
-import { WorkBook } from './WorkBook';
+import { Employment } from './Employment';
 import { Registry } from './Registry';
 
 import { useSearchParams } from 'next/navigation';
@@ -40,7 +40,7 @@ const icons = {
 const labels = {
   passport: 'Паспорт',
   studio: 'Аватар',
-  work: 'Трудовая',
+  work: 'Работа',
   cities: 'Города',
   account: 'Профиль',
   feed: 'Лента',
@@ -158,7 +158,7 @@ export function Identity({ profile }: { profile: Profile }) {
                   ) : t === 'cities' ? (
                     <Cities doc={record} />
                   ) : t === 'work' ? (
-                    <WorkBook doc={record} />
+                    <Employment doc={record} active={active === t} />
                   ) : t === 'account' ? (
                     <PlayerProfile
                       publicPage={() => {

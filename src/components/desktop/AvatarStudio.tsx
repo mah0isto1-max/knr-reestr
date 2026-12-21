@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect, type CSSProperties } from 'react';
 import {
   Check,
   Pause,
@@ -20,10 +20,49 @@ import {
   MoveRight,
   Focus,
 } from 'lucide-react';
-import { motions, colors, type Motion, type Pose } from '@/lib/knr-id';
+import { defaultPose, motions, colors, type Motion, type Pose } from '@/lib/knr-id';
 import type { Skin } from './Skin';
 import { AvatarStage } from './AvatarStage';
 
+function fill(value: number) {
+  return { '--fill': value * 100 + '%' } as CSSProperties;
+}
+function usePreviews(skin: Skin | null) {
+  const [images, setImages] = useState<Partial<Record<Motion, string>>>({});
+  const png = skin?.png,
+    slim = skin?.model === 'slim';
+  useEffect(() => {
+    let cancelled = false;
+    async function render() {
+      const { createScene } = await import('./avatar-scene');
+      const image = png ? new Image() : null;
+      if (image) {
+        image.src = 'data:image/png;base64,' + png;
+        await image.decode();
+      }
+      if (cancelled) return;
+      const canvas = document.createElement('canvas');
+      const scene = createScene(canvas, image, slim);
+      try {
+        const previews: Partial<Record<Motion, string>> = {};
+        for (const motion of ids) {
+          scene.draw({ ...defaultPose, motion }, motions[motion].still, -0.38, 96);
+          previews[motion] = canvas.toDataURL();
+        }
+        setImages(previews);
+      } finally {
+        scene.dispose();
+      }
+    }
+    void render().catch(() => {
+      if (!cancelled) setImages({});
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [png, slim]);
+  return images;
+}
 const icons = {
   idle: PersonStanding,
   watch: Focus,
@@ -55,6 +94,7 @@ export function AvatarStudio({
   save: (pose: Pose) => Promise<void>;
   active: boolean;
 }) {
+  const images = usePreviews(skin);
   const [pose, setPose] = useState(initial);
   const [query, filter] = useState('');
   const [scope, setScope] = useState('Все');
@@ -169,6 +209,7 @@ export function AvatarStudio({
             min="0"
             max="1"
             step=".001"
+            style={fill(frame)}
             value={frame}
             onChange={(e) => {
               play(false);
@@ -188,6 +229,7 @@ export function AvatarStudio({
               type="range"
               min="-180"
               max="180"
+              style={fill((pose.turn + 180) / 360)}
               value={pose.turn}
               onChange={(e) => update({ turn: +e.target.value, spin: false })}
             />
@@ -201,6 +243,7 @@ export function AvatarStudio({
               min=".25"
               max="2"
               step=".25"
+              style={fill((pose.speed - 0.25) / 1.75)}
               value={pose.speed}
               onChange={(e) => update({ speed: +e.target.value })}
             />
@@ -249,7 +292,11 @@ export function AvatarStudio({
                 aria-pressed={id === pose.motion}
                 onClick={() => choose(id)}
               >
-                <Icon size={18} />
+                {images[id] ? (
+                  <img alt="" className="pose-thumb" src={images[id]} />
+                ) : (
+                  <Icon size={18} />
+                )}
                 <span>
                   {option.label}
                   <small>

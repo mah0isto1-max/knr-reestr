@@ -244,11 +244,11 @@ export function createScene(canvas: HTMLCanvasElement, image: HTMLImageElement |
   rim.position.set(5, 4, -6);
   scene.add(new AmbientLight(0xebf1ff, 1.85), key, rim);
   return {
-    draw(pose: Pose, t: number, yaw: number) {
-      const w = canvas.clientWidth,
-        h = canvas.clientHeight;
+    draw(pose: Pose, t: number, yaw: number, previewSize?: number) {
+      const w = previewSize ?? canvas.clientWidth,
+        h = previewSize ?? canvas.clientHeight;
       if (!w || !h) return;
-      const ratio = Math.min(2, window.devicePixelRatio || 1);
+      const ratio = previewSize ? 1 : Math.min(2, window.devicePixelRatio || 1);
       if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio)) {
         renderer.setSize(w * ratio, h * ratio, false);
       }
