@@ -12,6 +12,7 @@ import {
   Search,
   BriefcaseBusiness,
   RotateCw,
+  Trash2,
   ChevronRight,
   UserRound,
 } from 'lucide-react';
@@ -131,6 +132,7 @@ export function Organizations({ profile }: { profile: Profile }) {
     reading.current?.abort();
     form.set('action', action);
     form.set('id', id);
+    if (action === 'archive' && org) form.set('expected', org.state);
     lock(true);
     fail('');
     try {
@@ -147,6 +149,8 @@ export function Organizations({ profile }: { profile: Profile }) {
       }
       setData(next);
       open(action === 'reject' ? '' : next.selected || '');
+      if (action === 'archive' && params.get('id'))
+        window.history.replaceState(window.history.state, '', '/?app=organizations');
       search('');
       if (action === 'create') setTab(manager ? 0 : 1);
       if (action === 'approve') setTab(0);
@@ -172,6 +176,12 @@ export function Organizations({ profile }: { profile: Profile }) {
     </div>
   );
   const creating = mode === 'create';
+  const archiveLabel =
+    org?.state === 'pending'
+      ? 'Отозвать заявку'
+      : org?.state === 'rejected'
+        ? 'Удалить заявку'
+        : 'Удалить организацию';
   return (
     <div className="knr-id">
       <div className="id-pane" ref={pane}>
@@ -358,6 +368,60 @@ export function Organizations({ profile }: { profile: Profile }) {
                         </div>
                       ))}
                   </>
+                )}
+                {org.mine && (
+                  <div className="org-remove">
+                    {mode !== 'archive' ? (
+                      <button className="id-edit" disabled={busy} onClick={() => edit('archive')}>
+                        <Trash2 size={15} />
+                        {archiveLabel}
+                      </button>
+                    ) : (
+                      <div className="civic-panel">
+                        <b>
+                          {archiveLabel} «{org.name}»?
+                        </b>
+                        {org.openings > 0 && (
+                          <p>
+                            Сначала разберите отклики и закройте вакансии.{' '}
+                            <a
+                              className="id-edit"
+                              href={'/?app=employment&section=employer&organization=' + org.id}
+                            >
+                              К вакансиям ↗
+                            </a>
+                          </p>
+                        )}
+                        {org.size > 0 && (
+                          <p>
+                            В штате ещё есть сотрудники. Сначала завершите их работу и дождитесь решения
+                            по заявкам на увольнение.
+                          </p>
+                        )}
+                        {!org.openings && !org.size && (
+                          <p>
+                            {org.state === 'approved'
+                              ? 'Организация уйдёт в архив. Название освободится, записи в трудовых книжках сохранятся.'
+                              : 'Заявка исчезнет из списка. Позже можно подать новую.'}
+                          </p>
+                        )}
+                        <div className="org-tools">
+                          <button className="tool-button" disabled={busy} onClick={() => edit('')}>
+                            Отмена
+                          </button>
+                          {!org.openings && !org.size && (
+                            <button
+                              className="tool-button org-confirm"
+                              disabled={busy}
+                              onClick={() => send('archive')}
+                            >
+                              {org.state === 'pending' ? 'Подтвердить отзыв' : 'Подтвердить удаление'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 )}
               </article>
               {manage && (

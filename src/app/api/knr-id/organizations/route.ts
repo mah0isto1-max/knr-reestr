@@ -17,6 +17,8 @@ async function image(file: File, size: number) {
 }
 
 const messages: Record<string, string> = {
+  openings: 'Сначала закройте вакансии в Центре занятости.',
+  staff: 'Сначала завершите работу всех сотрудников.',
   denied: 'Нет прав для этого действия.',
   passport: 'Нужен действующий паспорт КНР. Проверьте номер руководителя.',
   invalid: 'Проверьте заполнение полей.',
@@ -35,9 +37,10 @@ async function run(req?: Request) {
     const form = await req.formData().catch(() => null);
     if (!form) return fail(messages.invalid);
     action = String(form.get('action'));
-    if (!['create', 'approve', 'reject', 'edit', 'transfer', 'dismiss'].includes(action))
+    if (!['create', 'approve', 'reject', 'edit', 'transfer', 'dismiss', 'archive'].includes(action))
       return fail(messages.invalid);
     for (const key of [
+      'expected',
       'id',
       'name',
       'address',
@@ -61,12 +64,16 @@ async function run(req?: Request) {
       }
     }
   }
-  const { data, error } = await createAdminClient().rpc('knr_organizations_data', {
+  const args = {
     p_actor: viewer.id,
     p_manager: hasPermission(viewer, 'manage_accounts'),
-    p_action: action,
     p_data: payload,
-  });
+  };
+  const client = createAdminClient();
+  const { data, error } =
+    action === 'archive'
+      ? await client.rpc('knr_archive_organization', args)
+      : await client.rpc('knr_organizations_data', { ...args, p_action: action });
   if (error || !data) return fail('Не удалось загрузить организации.', 503);
   if (data.error)
     return fail(messages[data.error] || messages.invalid, data.error === 'denied' ? 403 : 409);

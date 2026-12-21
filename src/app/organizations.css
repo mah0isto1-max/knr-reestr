@@ -100,3 +100,19 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.org-remove {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.org-remove > .id-edit,
+.org-remove .org-confirm {
+  color: color-mix(in srgb, #ed5252 68%, var(--ink));
+}
+.org-remove .org-confirm {
+  border-color: color-mix(in srgb, #ed5252 45%, var(--line));
+  background: color-mix(in srgb, #ed5252 9%, transparent);
+}
+.org-remove .org-confirm:hover {
+  background: color-mix(in srgb, #ed5252 18%, transparent);
+}
