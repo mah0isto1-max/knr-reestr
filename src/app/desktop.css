@@ -161,9 +161,9 @@ main.knr-desktop {
 .os-clock > div { min-height: 1.5em; }
 .os-clock > div::first-letter { text-transform: uppercase; }
 .os-grid {
-  width: min(100%, clamp(720px, 92vh, 920px));
+  width: min(100%, clamp(810px, 108vh, 1080px));
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   align-items: start;
   row-gap: clamp(28px, 4.5vh, 58px);
   justify-items: center;
@@ -198,6 +198,7 @@ main.knr-desktop {
 .app-art svg { width: 48%; height: 48%; }
 .app-art[data-icon=army] { --tile: #243e78; --glyph: #adcfff; }
 .app-art[data-icon=map] { --tile: #104d53; --glyph: #8fe9d7; }
+.app-art[data-icon=organizations] { --tile: #423665; --glyph: #d9c3ff; }
 .app-art[data-icon=employment] { --tile: #58412f; --glyph: #ffcf97; }
 .app-art[data-icon=profile] { --tile: #2c407a; --glyph: #b2c6ff; }
 .os-app .app-art {
@@ -347,6 +348,7 @@ main.knr-desktop {
 .os-seconds { display: flex; align-items: center; gap: 10px; padding: 9px 6px; width: 100%; border-radius: 9px; }
 .os-seconds:hover { background: var(--tint); }
 
+@media (min-width:641px) and (max-width:850px) { .os-app { font-size:13px; } .os-app .app-art { width:70px; } }
 @media (max-width: 640px) {
   .os-bar { padding: 14px 16px; }
   .os-bar h1 { font-size: 17px; gap: 5px; }
@@ -360,7 +362,7 @@ main.knr-desktop {
   .os-app .app-art { width: min(16vw, 74px); }
   .os-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: 3svh; }
   .os-grid .os-app { grid-column: span 2; }
-  .os-grid .os-app:nth-child(4) { grid-column: 2 / span 2; }
+
   .os-app { font-size: clamp(11px, 3.2vw, 14px); gap: 9px; }
   .os-find { width: auto; justify-content: center; padding: 0 18px; font-size: 13px; height: 42px; }
   .os-find kbd { display: none; }

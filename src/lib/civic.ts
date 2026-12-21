@@ -10,6 +10,8 @@ export type City = {
   updated_at: string;
 };
 export type Job = {
+  organization_id: string | null;
+  dismissal: string | null;
   id: string;
   title: string;
   employer: string;

@@ -20,6 +20,8 @@ import { useSearchParams } from 'next/navigation';
 import { WorkBook } from './WorkBook';
 
 type Vacancy = {
+  organization_id: string | null;
+  manage: boolean;
   id: string;
   mine: boolean;
   active: boolean;
@@ -43,7 +45,11 @@ type Application = {
   message: string;
   reason: string;
 };
-type Board = { vacancies: Vacancy[]; applications: Application[] };
+type Board = {
+  organizations: { id: string; name: string; sector: string }[];
+  vacancies: Vacancy[];
+  applications: Application[];
+};
 const schedules = ['Сменный', 'Свободный', 'По вызову', 'Постоянный'],
   sectors = ['Государственное', 'Частное'];
 const sections = ['Вакансии', 'Моя работа', 'Мои отклики', 'Кабинет работодателя'];
@@ -126,12 +132,15 @@ export function Employment({ profile }: { profile: Profile }) {
 }
 function JobBoard({ doc }: { doc: IdentityRecord }) {
   const { manager, data, refresh } = useCivic();
-  const section = useSearchParams().get('section');
+  const params = useSearchParams(),
+    section = params.get('section');
+  const [orgFilter, filterOrg] = useState(params.get('organization') || '');
+  const [org, selectOrg] = useState(params.get('organization') || '');
   const [board, setBoard] = useState<Board | null>(null),
     [tab, setTab] = useState(
-      section === 'employer' && manager ? 3 : section === 'applications' ? 2 : 0
+      section === 'employer' || section === 'publish' ? 3 : section === 'applications' ? 2 : 0
     ),
-    [editing, edit] = useState('');
+    [editing, edit] = useState(section === 'publish' ? 'new' : '');
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [revision, reload] = useState(0);
@@ -154,6 +163,18 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
         if (!r.ok) throw Error();
         const next = await r.json();
         if (seq === version.current) {
+          const managed = next.organizations as Board['organizations'];
+          selectOrg((current) =>
+            managed.some((o) => o.id === current)
+              ? current
+              : !manager && managed.length === 1
+                ? managed[0].id
+                : ''
+          );
+          if (!manager && !managed.length) {
+            setTab((current) => (current === 3 ? 0 : current));
+            edit((current) => (current === 'new' ? '' : current));
+          }
           setBoard(next);
           setError('');
         }
@@ -163,7 +184,7 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
           setError('Не удалось загрузить вакансии. Обновите список.');
       });
     return () => controller.abort();
-  }, [revision]);
+  }, [revision, manager]);
   function open(i: number) {
     setTab(i);
     edit('');
@@ -188,7 +209,10 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
       }
       setBoard(next);
       edit('');
-      if (action === 'publish') open(3);
+      if (action === 'publish') {
+        filterOrg(org);
+        open(3);
+      }
       if (action === 'apply') open(2);
       if (action === 'accept') refresh();
     } catch {
@@ -197,15 +221,18 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
       setBusy(false);
     }
   }
+  const organizations = board?.organizations ?? [],
+    canPublish = manager || organizations.length > 0;
   const jobs = board?.vacancies ?? [],
     responses = board?.applications ?? [];
   const mine = responses.filter((a) => a.mine);
   const visible = jobs.filter((j) =>
     tab === 3
-      ? j.active
+      ? j.active && j.manage && (!orgFilter || j.organization_id === orgFilter)
       : tab === 2
         ? mine.some((a) => a.vacancy === j.id)
         : j.active &&
+          (!orgFilter || j.organization_id === orgFilter) &&
           (!beginner || j.beginners) &&
           (!schedule || j.schedule === schedule) &&
           (!sector || j.sector === sector) &&
@@ -216,6 +243,7 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
             .includes(search.toLowerCase().trim())
   );
   const reset = () => {
+    filterOrg('');
     query('');
     toggle(false);
     salary('');
@@ -268,7 +296,7 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
         >
           <RotateCw size={16} />
         </button>
-        {manager && editing !== 'new' && (
+        {canPublish && editing !== 'new' && (
           <button
             className="btn-primary"
             onClick={() => {
@@ -287,9 +315,15 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
             i === 2
               ? mine.length
               : i === 3
-                ? responses.filter((a) => !a.mine && a.state === 'pending').length
+                ? responses.filter(
+                    (a) =>
+                      !a.mine &&
+                      a.state === 'pending' &&
+                      (!orgFilter ||
+                        jobs.some((j) => j.id === a.vacancy && j.organization_id === orgFilter))
+                  ).length
                 : 0;
-          return i !== 3 || manager ? (
+          return i !== 3 || canPublish ? (
             <button key={s} aria-pressed={tab === i} onClick={() => open(i)}>
               {s}
               {!!count && <b>{count}</b>}
@@ -304,7 +338,7 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
       )}
       {tab === 1 ? (
         <WorkBook doc={doc} />
-      ) : editing === 'new' && manager ? (
+      ) : editing === 'new' && canPublish ? (
         <form
           className="id-side civic-panel civic-form"
           onSubmit={(e) => {
@@ -319,16 +353,39 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
               Должность
               <input className="tactical-input" required name="title" maxLength={64} />
             </label>
-            <label>
-              Организация
-              <input className="tactical-input" required name="employer" maxLength={80} />
-            </label>
-            <label>
-              Тип предприятия
-              <select className="tactical-input" name="sector">
-                {options(sectors)}
-              </select>
-            </label>
+            {organizations.length > 0 && (
+              <label>
+                Организация
+                <select
+                  name="organization"
+                  value={org}
+                  required={!manager}
+                  onChange={(e) => selectOrg(e.target.value)}
+                  className="tactical-input"
+                >
+                  <option value="">{manager ? 'Указать вручную' : 'Выберите организацию'}</option>
+                  {organizations.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name} · {o.sector}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {!org && manager && (
+              <>
+                <label>
+                  Название организации
+                  <input className="tactical-input" required name="employer" maxLength={80} />
+                </label>
+                <label>
+                  Тип предприятия
+                  <select className="tactical-input" name="sector">
+                    {options(sectors)}
+                  </select>
+                </label>
+              </>
+            )}
             <label>
               Город
               <select className="tactical-input" name="city">
@@ -404,20 +461,31 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
             </>
           )}
           <div className="civic-stack">
+            {(tab === 0 || tab === 3) && orgFilter && (
+              <button className="id-edit" onClick={() => filterOrg('')}>
+                {organizations.find((o) => o.id === orgFilter)?.name ||
+                  jobs.find((j) => j.organization_id === orgFilter)?.employer ||
+                  'Выбранная организация'}{' '}
+                · Показать все ×
+              </button>
+            )}
             {tab === 0 && (
-              <div className="job-search">
-                <Search size={16} />
-                <input
-                  type="search"
-                  aria-label="Поиск вакансий"
-                  title="Поиск по должности, организации, городу и описанию"
-                  className="tactical-input"
-                  value={search}
-                  placeholder="Должность, организация или город"
-                  onChange={(e) => query(e.target.value)}
-                />
-                <span>Найдено {visible.length}</span>
-              </div>
+              <>
+                {' '}
+                <div className="job-search">
+                  <Search size={16} />
+                  <input
+                    type="search"
+                    aria-label="Поиск вакансий"
+                    title="Поиск по должности, организации, городу и описанию"
+                    className="tactical-input"
+                    value={search}
+                    placeholder="Должность, организация или город"
+                    onChange={(e) => query(e.target.value)}
+                  />
+                  <span>Найдено {visible.length}</span>
+                </div>
+              </>
             )}
             {!visible.length && (
               <div className="civic-empty">
@@ -457,7 +525,14 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
                   <div className="job-info">
                     <span>
                       <Building2 />
-                      {j.employer} · {j.sector}
+                      {j.organization_id ? (
+                        <a className="id-edit" href={'/?app=organizations&id=' + j.organization_id}>
+                          {j.employer} ↗
+                        </a>
+                      ) : (
+                        j.employer
+                      )}{' '}
+                      · {j.sector}
                     </span>
                     <span>
                       <MapPin />

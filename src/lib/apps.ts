@@ -8,6 +8,11 @@ export const apps = {
     path: '/?app=employment',
     keywords: 'работа вакансии трудоустройство отклики работодатель',
   },
+  organizations: {
+    title: 'Организации',
+    path: '/?app=organizations',
+    keywords: 'предприятия компании бизнес руководители сотрудники',
+  },
   settings: { title: 'Настройки', path: null, keywords: 'обои темы оформление значки' },
 } as const;
 

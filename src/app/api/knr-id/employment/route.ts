@@ -37,6 +37,7 @@ export async function POST(req: Request) {
     return fail(messages.invalid);
   const fields: Record<string, unknown> = { beginners: body.beginners === true };
   for (const key of [
+    'organization',
     'vacancy',
     'id',
     'title',

@@ -68,6 +68,7 @@ const icons = {
 };
 function target(a: Alert) {
   if (a.kind === 'work') {
+    if (a.title.startsWith('Организации ·')) return 'organizations';
     if (a.title.startsWith('Новый отклик ·')) return 'employer';
     if (/^(Приняты на работу|Отклик отклонён) ·/.test(a.title)) return 'applications';
   }
@@ -81,9 +82,11 @@ export function InboxList({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
     window.history.replaceState(
       { desktop: window.history.state?.desktop },
       '',
-      (section === 'applications' || section === 'employer'
-        ? '/?app=employment&section='
-        : '/?app=profile&section=') + section
+      section === 'organizations'
+        ? '/?app=organizations&section=mine'
+        : (section === 'applications' || section === 'employer'
+            ? '/?app=employment&section='
+            : '/?app=profile&section=') + section
     );
   if (!data && !error) return <p>Загрузка уведомлений…</p>;
   return (

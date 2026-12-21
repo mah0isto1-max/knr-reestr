@@ -9,6 +9,7 @@ import { KnrBoxLogo } from '@/components/Icons';
 import { useAuth } from '@/components/AuthProvider';
 import { apps, type AppId } from '@/lib/apps';
 import { defaults, preferenceKey, readPreferences, type Preferences } from './preferences';
+import { Organizations } from './Organizations';
 import { Employment } from './Employment';
 import { useInbox } from './Inbox';
 import { Account, Notifications, Settings } from './Windows';
@@ -16,6 +17,7 @@ import { Account, Notifications, Settings } from './Windows';
 const panels = {
   login: 'Вход в KNR OS',
   profile: 'KNR ID',
+  organizations: apps.organizations.title,
   employment: apps.employment.title,
   settings: 'Настройки',
   notifications: 'Уведомления',
@@ -122,7 +124,12 @@ function WindowFrame({
         close();
       }}
       onClick={(event) => {
-        if (panel !== 'profile' && panel !== 'employment' && event.target === event.currentTarget)
+        if (
+          panel !== 'profile' &&
+          panel !== 'employment' &&
+          panel !== 'organizations' &&
+          event.target === event.currentTarget
+        )
           close();
       }}
     >
@@ -212,7 +219,7 @@ export function Desktop() {
     const path = apps[id].path;
     if (path) {
       if (!profile) open('login', path);
-      else if (id === 'employment') open(id);
+      else if (id === 'employment' || id === 'organizations') open(id);
       else if (panel) router.replace(path);
       else router.push(path);
     } else if (id === 'settings' || id === 'profile') {
@@ -341,6 +348,17 @@ export function Desktop() {
           {panel === 'profile' && (
             <Account profile={profile} login={() => open('login', '/?app=profile')} />
           )}
+          {panel === 'organizations' &&
+            (profile ? (
+              <Organizations key={profile.id} profile={profile} />
+            ) : (
+              <div className="os-guest">
+                <p>Войдите, чтобы открыть каталог организаций.</p>
+                <button className="btn-primary" onClick={() => open('login', apps.organizations.path)}>
+                  Войти в KNR OS
+                </button>
+              </div>
+            ))}
           {panel === 'employment' &&
             (profile ? (
               <Employment key={profile.id} profile={profile} />

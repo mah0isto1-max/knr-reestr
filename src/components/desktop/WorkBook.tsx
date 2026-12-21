@@ -165,7 +165,13 @@ export function WorkBook({ doc }: { doc: IdentityRecord }) {
             <div className="id-row">
               <div>
                 <h3>{job.title}</h3>
-                <p>{job.employer}</p>
+                {job.organization_id ? (
+                  <a className="id-edit" href={'/?app=organizations&id=' + job.organization_id}>
+                    {job.employer} ↗
+                  </a>
+                ) : (
+                  <p>{job.employer}</p>
+                )}
               </div>
               <span className="civic-tag" data-ok={job.state === 'approved' && !job.ends}>
                 {
@@ -179,6 +185,7 @@ export function WorkBook({ doc }: { doc: IdentityRecord }) {
               </span>
             </div>
             <JobDates job={job} />
+            {job.dismissal && <p className="civic-note">Причина увольнения — {job.dismissal}</p>}
             {job.note && (
               <p className="civic-note">
                 {job.state === 'approved' ? 'Завершение отклонено' : 'Причина отказа'} — {job.note}
