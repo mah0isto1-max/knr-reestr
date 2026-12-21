@@ -137,7 +137,7 @@ main.knr-desktop {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: clamp(24px, 5.4vh, 64px);
+  gap: clamp(18px, 4vh, 50px);
   padding: 24px 16px clamp(36px, 8vh, 100px);
 }
 .os-clock {
@@ -161,11 +161,11 @@ main.knr-desktop {
 .os-clock > div { min-height: 1.5em; }
 .os-clock > div::first-letter { text-transform: uppercase; }
 .os-grid {
-  width: min(100%, clamp(565px, 80vh, 750px));
+  width: min(100%, clamp(465px, 67vh, 630px));
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: start;
-  row-gap: clamp(22px, 3.6vh, 40px);
+  row-gap: clamp(14px, 3vh, 32px);
   justify-items: center;
 }
 .os-app {
@@ -198,13 +198,14 @@ main.knr-desktop {
 .app-art svg { width: 48%; height: 48%; }
 .app-art[data-icon=army] { --tile: #243e78; --glyph: #adcfff; }
 .app-art[data-icon=map] { --tile: #104d53; --glyph: #8fe9d7; }
+.app-art[data-icon=messages] { --tile: #174968; --glyph: #9bdfff; }
 .app-art[data-icon=laws] { --tile: #2a455e; --glyph: #b7dcfa; }
 .app-art[data-icon=news] { --tile: #56364c; --glyph: #ffbdd8; }
 .app-art[data-icon=organizations] { --tile: #423665; --glyph: #d9c3ff; }
 .app-art[data-icon=employment] { --tile: #58412f; --glyph: #ffcf97; }
 .app-art[data-icon=profile] { --tile: #2c407a; --glyph: #b2c6ff; }
 .os-app .app-art {
-  width: clamp(74px, 9.7vh, 100px);
+  width: clamp(62px, 8.8vh, 94px);
   box-shadow: inset 0 0 0 1px #dbe7ff10, 0 6px 18px #04081a15;
   transition: transform .22s var(--ease-out), background .22s;
 }
@@ -364,8 +365,6 @@ main.knr-desktop {
   .os-app .app-art { width: min(16vw, 74px); }
   .os-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: 3svh; }
   .os-grid .os-app { grid-column: span 2; }
-  .os-grid .os-app:nth-child(7) { grid-column: 2 / span 2; }
-
   .os-app { font-size: clamp(11px, 3.2vw, 14px); gap: 9px; }
   .os-find { width: auto; justify-content: center; padding: 0 18px; font-size: 13px; height: 42px; }
   .os-find kbd { display: none; }

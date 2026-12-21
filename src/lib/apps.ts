@@ -19,6 +19,11 @@ export const apps = {
     keywords: 'статьи кодекс конституция указы постановления',
   },
   news: { title: 'Новости', path: '/?app=news', keywords: 'пресса события объявления публикации' },
+  messages: {
+    title: 'Сообщения',
+    path: '/?app=messages',
+    keywords: 'переписка чат личные организации диалоги',
+  },
   settings: { title: 'Настройки', path: null, keywords: 'обои темы оформление значки' },
 } as const;
 

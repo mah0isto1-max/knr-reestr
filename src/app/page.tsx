@@ -8,6 +8,7 @@ import './community.css';
 import './employment.css';
 import './organizations.css';
 import './publications.css';
+import './messages.css';
 
 export const dynamic = 'force-dynamic';
 

@@ -1,4 +1,5 @@
 'use client';
+import { Choice } from './Choice';
 import { useEffect, useState, useRef, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -232,10 +233,10 @@ export function Organizations({ profile }: { profile: Profile }) {
                   </label>
                   <label>
                     Тип предприятия
-                    <select className="tactical-input" name="sector">
+                    <Choice className="tactical-input" name="sector">
                       <option>Частное</option>
                       {manager && <option>Государственное</option>}
-                    </select>
+                    </Choice>
                   </label>
                   {manager ? (
                     <Serial />
@@ -303,6 +304,11 @@ export function Organizations({ profile }: { profile: Profile }) {
                 {org.state === 'approved' ? (
                   <>
                     <Stats org={org} />
+                    {(org.mine || org.member) && (
+                      <a className="id-edit" href={'/?app=messages&room=g:' + org.id}>
+                        Чат организации ↗
+                      </a>
+                    )}
                     <div className="org-tools">
                       <a className="btn-primary" href={'/?app=employment&organization=' + id}>
                         Вакансии <ArrowUpRight size={16} />

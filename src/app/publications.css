@@ -31,7 +31,7 @@
   min-width: 0;
   flex: 1;
 }
-.press-filters select.tactical-input {
+.press-filters .knr-choice.tactical-input {
   width: 170px;
 }
 .press-list {
@@ -216,10 +216,10 @@
   .press-filters .job-search {
     grid-column: 1/-1;
   }
-  .press-filters select.tactical-input {
+  .press-filters .knr-choice.tactical-input {
     width: 100%;
   }
-  .press-filters select:nth-child(2):last-child {
+  .press-filters .knr-choice:nth-child(2):last-child {
     grid-column: 1/-1;
   }
   .press-card {

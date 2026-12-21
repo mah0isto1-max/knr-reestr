@@ -1,4 +1,5 @@
 import {
+  MessageCircle,
   BookOpen,
   Newspaper,
   Building2,
@@ -18,6 +19,7 @@ const icons = {
   organizations: Building2,
   laws: BookOpen,
   news: Newspaper,
+  messages: MessageCircle,
   settings: Settings,
 };
 

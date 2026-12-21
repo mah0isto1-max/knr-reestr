@@ -1,4 +1,5 @@
 'use client';
+import { Choice } from './Choice';
 import { useState, useRef, useEffect, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -281,7 +282,7 @@ export function Publications({ kind, profile }: { kind: Kind; profile: Profile }
               <div className="civic-pair">
                 <label>
                   {law ? 'Вид документа' : 'Рубрика'}
-                  <select
+                  <Choice
                     name="category"
                     className="tactical-input"
                     defaultValue={item?.category ?? (law ? 'Закон' : 'Объявление')}
@@ -289,7 +290,7 @@ export function Publications({ kind, profile }: { kind: Kind; profile: Profile }
                     {categories[kind].map((c) => (
                       <option key={c}>{c}</option>
                     ))}
-                  </select>
+                  </Choice>
                 </label>
                 {law ? (
                   <label>
@@ -309,7 +310,7 @@ export function Publications({ kind, profile }: { kind: Kind; profile: Profile }
                 ) : (
                   <label>
                     Издатель
-                    <select
+                    <Choice
                       className="tactical-input"
                       name="organization"
                       required={!manager}
@@ -321,7 +322,7 @@ export function Publications({ kind, profile }: { kind: Kind; profile: Profile }
                           {o.name}
                         </option>
                       ))}
-                    </select>
+                    </Choice>
                   </label>
                 )}
               </div>
@@ -359,7 +360,7 @@ export function Publications({ kind, profile }: { kind: Kind; profile: Profile }
                   {!!data.laws.length && (
                     <label>
                       Связанный документ
-                      <select className="tactical-input" name="law" defaultValue={item?.law || ''}>
+                      <Choice className="tactical-input" name="law" defaultValue={item?.law || ''}>
                         <option value="">Без документа</option>
                         {data.laws.map((l) => (
                           <option key={l.id} value={l.id}>
@@ -367,7 +368,7 @@ export function Publications({ kind, profile }: { kind: Kind; profile: Profile }
                             {l.state === 'archived' ? ' · Архив' : ''}
                           </option>
                         ))}
-                      </select>
+                      </Choice>
                     </label>
                   )}
                 </>
@@ -447,7 +448,12 @@ export function Publications({ kind, profile }: { kind: Kind; profile: Profile }
                         <>
                           <b>
                             {mode === 'delete'
-                              ? 'Удалить черновик навсегда?'
+                              ? 'Удалить «' +
+                                item.title +
+                                '» навсегда? ' +
+                                (law
+                                  ? 'Ссылки на документ исчезнут из новостей.'
+                                  : 'Восстановить материал будет нельзя.')
                               : law
                                 ? 'Перенести документ в архив как утративший силу?'
                                 : 'Скрыть публикацию из ленты?'}
@@ -468,6 +474,16 @@ export function Publications({ kind, profile }: { kind: Kind; profile: Profile }
                               onClick={() => open(id, 'edit')}
                             >
                               Изменить
+                            </button>
+                          )}
+                          {item.state !== 'draft' && (
+                            <button
+                              type="button"
+                              className="tool-button press-delete"
+                              disabled={busy}
+                              onClick={() => setMode('delete')}
+                            >
+                              Удалить
                             </button>
                           )}
                           {manager && item.state === 'published' && (
@@ -550,23 +566,23 @@ export function Publications({ kind, profile }: { kind: Kind; profile: Profile }
                     }
                   />
                 </div>
-                <select
+                <Choice
                   className="tactical-input"
                   aria-label="Категория"
                   value={category}
-                  onChange={(e) => filter(e.target.value)}
+                  onValue={filter}
                 >
                   <option value="">{law ? 'Все виды' : 'Все рубрики'}</option>
                   {categories[kind].map((c) => (
                     <option key={c}>{c}</option>
                   ))}
-                </select>
+                </Choice>
                 {!law && (
-                  <select
+                  <Choice
                     className="tactical-input"
                     aria-label="Источник"
                     value={origin}
-                    onChange={(e) => source(e.target.value)}
+                    onValue={source}
                   >
                     <option value="">Все источники</option>
                     <option value="official">Официальные</option>
@@ -578,7 +594,7 @@ export function Publications({ kind, profile }: { kind: Kind; profile: Profile }
                           'Выбранная организация'}
                       </option>
                     )}
-                  </select>
+                  </Choice>
                 )}
               </div>
               {!visible.length && (

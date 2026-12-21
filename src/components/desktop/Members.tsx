@@ -190,6 +190,11 @@ export function MemberCard({ id }: { id: string }) {
           <div className="member-kicker">КНР · ГРАЖДАНИН</div>
           <h3>{u.nick}</h3>
           <Presence person={u} />
+          {id !== me && (
+            <a className="id-edit" href={'/?app=messages&room=u:' + id}>
+              Написать сообщение ↗
+            </a>
+          )}
           <div className="member-numbers">
             <span>
               Публикации <b>{u.posts}</b>

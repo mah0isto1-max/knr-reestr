@@ -1,4 +1,5 @@
 'use client';
+import { Choice } from './Choice';
 import { useState, useEffect, useRef, useReducer } from 'react';
 import {
   BriefcaseBusiness,
@@ -222,7 +223,7 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
     }
   }
   const organizations = board?.organizations ?? [],
-    canPublish = manager || organizations.length > 0;
+    canPublish = !!board && (manager || organizations.length > 0);
   const jobs = board?.vacancies ?? [],
     responses = board?.applications ?? [];
   const mine = responses.filter((a) => a.mine);
@@ -265,10 +266,10 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
       ).map(([label, value, set, values]) => (
         <label key={label}>
           {label}
-          <select className="tactical-input" value={value} onChange={(e) => set(e.target.value)}>
+          <Choice className="tactical-input" value={value} onValue={set}>
             <option value="">Все варианты</option>
             {options(values)}
-          </select>
+          </Choice>
         </label>
       ))}
       <Beginners checked={beginner} onChange={toggle} />
@@ -356,11 +357,11 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
             {organizations.length > 0 && (
               <label>
                 Организация
-                <select
+                <Choice
                   name="organization"
                   value={org}
                   required={!manager}
-                  onChange={(e) => selectOrg(e.target.value)}
+                  onValue={selectOrg}
                   className="tactical-input"
                 >
                   <option value="">{manager ? 'Указать вручную' : 'Выберите организацию'}</option>
@@ -369,7 +370,7 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
                       {o.name} · {o.sector}
                     </option>
                   ))}
-                </select>
+                </Choice>
               </label>
             )}
             {!org && manager && (
@@ -380,28 +381,28 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
                 </label>
                 <label>
                   Тип предприятия
-                  <select className="tactical-input" name="sector">
+                  <Choice className="tactical-input" name="sector">
                     {options(sectors)}
-                  </select>
+                  </Choice>
                 </label>
               </>
             )}
             <label>
               Город
-              <select className="tactical-input" name="city">
+              <Choice className="tactical-input" name="city">
                 <option value="">Вся КНР</option>
                 {data?.cities.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
                 ))}
-              </select>
+              </Choice>
             </label>
             <label>
               График
-              <select className="tactical-input" name="schedule">
+              <Choice className="tactical-input" name="schedule">
                 {options(schedules)}
-              </select>
+              </Choice>
             </label>
             <div className="job-hint job-price">
               <label>

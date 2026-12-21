@@ -191,7 +191,11 @@ export function Notifications({
       </>
     );
   if (!rows) return <p role="status">Загрузка уведомлений…</p>;
-  if (!rows.length && (inbox.data?.items.length || inbox.data?.requests || !inbox.data)) return civil;
+  if (
+    !rows.length &&
+    (inbox.messages || inbox.data?.items.length || inbox.data?.requests || !inbox.data)
+  )
+    return civil;
   if (!rows.length)
     return (
       <div className="os-guest">

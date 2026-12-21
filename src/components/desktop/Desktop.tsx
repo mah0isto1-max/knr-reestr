@@ -9,6 +9,7 @@ import { KnrBoxLogo } from '@/components/Icons';
 import { useAuth } from '@/components/AuthProvider';
 import { apps, type AppId } from '@/lib/apps';
 import { defaults, preferenceKey, readPreferences, type Preferences } from './preferences';
+import { Messages } from './Messages';
 import { Publications } from './Publications';
 import { Organizations } from './Organizations';
 import { Employment } from './Employment';
@@ -18,6 +19,7 @@ import { Account, Notifications, Settings } from './Windows';
 const panels = {
   login: 'Вход в KNR OS',
   profile: 'KNR ID',
+  messages: apps.messages.title,
   laws: apps.laws.title,
   news: apps.news.title,
   organizations: apps.organizations.title,
@@ -133,6 +135,7 @@ function WindowFrame({
           panel !== 'organizations' &&
           panel !== 'laws' &&
           panel !== 'news' &&
+          panel !== 'messages' &&
           event.target === event.currentTarget
         )
           close();
@@ -225,7 +228,13 @@ export function Desktop() {
     const path = apps[id].path;
     if (path) {
       if (!profile) open('login', path);
-      else if (id === 'employment' || id === 'organizations' || id === 'laws' || id === 'news')
+      else if (
+        id === 'employment' ||
+        id === 'organizations' ||
+        id === 'laws' ||
+        id === 'news' ||
+        id === 'messages'
+      )
         open(id);
       else if (panel) router.replace(path);
       else router.push(path);
@@ -340,6 +349,9 @@ export function Desktop() {
               onDragEnd={() => setDragging(null)}
             >
               <AppIcon id={id} />
+              {id === 'messages' && inbox.messages > 0 && (
+                <i className="id-bell-dot">{inbox.messages > 99 ? '99+' : inbox.messages}</i>
+              )}
               {apps[id].title}
             </button>
           ))}
@@ -355,6 +367,17 @@ export function Desktop() {
           {panel === 'profile' && (
             <Account profile={profile} login={() => open('login', '/?app=profile')} />
           )}
+          {panel === 'messages' &&
+            (profile ? (
+              <Messages key={profile.id} me={profile.id} />
+            ) : (
+              <div className="os-guest">
+                <p>Войдите, чтобы открыть переписку.</p>
+                <button className="btn-primary" onClick={() => open('login', apps.messages.path)}>
+                  Войти в KNR OS
+                </button>
+              </div>
+            ))}
           {(panel === 'laws' || panel === 'news') &&
             (profile ? (
               <Publications kind={panel} key={profile.id} profile={profile} />
