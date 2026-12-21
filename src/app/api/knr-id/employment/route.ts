@@ -21,6 +21,10 @@ async function run(action: string, payload: Record<string, unknown>) {
   if (error || !data) return fail('Центр занятости временно недоступен.', 503);
   if (data.error)
     return fail(messages[data.error] || messages.invalid, data.error === 'denied' ? 403 : 409);
+  // Omit the old currency from cards and filters without rewriting saved vacancies.
+  for (const vacancy of data.vacancies) {
+    vacancy.pay = vacancy.pay.replace(/^(\d+(?:[.,]\d+)?)\s*ар(?=\s|\/|$)/i, '$1');
+  }
   return Response.json(data, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 export async function GET() {
@@ -47,5 +51,10 @@ export async function POST(req: Request) {
   ]) {
     if (typeof body[key] === 'string') fields[key] = body[key].trim();
   }
+  if (
+    body.action === 'publish' &&
+    (typeof fields.pay !== 'string' || !/^[0-9]+([.,][0-9]+)?$/.test(fields.pay))
+  )
+    return fail('Введите цену числом без валюты.');
   return run(body.action, fields);
 }

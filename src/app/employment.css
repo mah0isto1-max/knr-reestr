@@ -8,7 +8,7 @@
 .jobs .btn-primary,
 .job-info,
 .job-info span,
-.jobs label.job-check,
+.jobs .job-check label,
 .job-search {
   display: flex;
   align-items: center;
@@ -89,10 +89,110 @@
   resize: vertical;
   padding: 10px;
 }
-.job-check input {
-  accent-color: var(--accent);
-  width: 15px;
-  height: 15px;
+.job-hint {
+  position: relative;
+  min-width: 0;
+}
+.job-check {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 0 5px 0 10px;
+}
+.jobs .job-check label {
+  cursor: pointer;
+  flex: 1;
+  min-height: 42px;
+  color: var(--ink);
+  font-size: 13px;
+}
+.jobs .job-check input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--muted) 65%, transparent);
+  background: var(--base);
+  cursor: pointer;
+}
+.job-check input:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.job-check input:checked::after {
+  content: '';
+  width: 6px;
+  height: 10px;
+  border: solid var(--on-accent);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.job-check:hover,
+.job-check:focus-within,
+.job-check:has(:checked) {
+  border-color: color-mix(in srgb, var(--accent) 56%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.job-help {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 32px;
+  flex: none;
+  color: var(--muted);
+  border-radius: 8px;
+}
+.job-price .job-help {
+  position: absolute;
+  right: 0;
+  top: -7px;
+}
+.job-help:is(:hover, :focus) {
+  color: var(--accent);
+}
+.job-tip {
+  pointer-events: none;
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  z-index: 3;
+  background: var(--raised);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  padding: 9px 12px;
+  border-radius: 10px;
+  box-shadow: 0 6px 20px #0003;
+  font-size: 12px;
+  line-height: 1.45;
+  width: min(238px, 75vw);
+  visibility: hidden;
+}
+.job-price .job-tip {
+  left: auto;
+  right: 0;
+}
+.job-hint:focus-within .job-tip {
+  visibility: visible;
+}
+@media (hover: hover) {
+  .job-hint:hover .job-tip {
+    visibility: visible;
+  }
+}
+@media (forced-colors: active) {
+  .jobs .job-check input {
+    appearance: auto;
+  }
+  .job-check input:checked::after {
+    display: none;
+  }
 }
 .job-search {
   position: relative;
@@ -173,7 +273,7 @@
     display: none;
   }
   .job-filters .job-check {
-    align-self: center;
+    grid-column: 1/-1;
   }
   .jobs nav {
     display: grid;

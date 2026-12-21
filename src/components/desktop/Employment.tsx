@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef, useReducer } from 'react';
 import {
   BriefcaseBusiness,
+  CircleHelp,
   Plus,
   RotateCw,
   MapPin,
@@ -48,6 +49,50 @@ const schedules = ['Сменный', 'Свободный', 'По вызову', 
 const sections = ['Вакансии', 'Моя работа', 'Мои отклики', 'Кабинет работодателя'];
 const options = (values: string[]) => values.map((v) => <option key={v}>{v}</option>);
 const api = '/api/knr-id/employment';
+function Help({ id, text }: { id: string; text: string }) {
+  return (
+    <>
+      <button
+        className="job-help"
+        type="button"
+        aria-label="Подсказка"
+        aria-describedby={id}
+        onClick={(e) => e.currentTarget.focus()}
+      >
+        <CircleHelp size={15} />
+      </button>
+      <span className="job-tip" role="tooltip" id={id}>
+        {text}
+      </span>
+    </>
+  );
+}
+function Beginners({ checked, onChange }: { checked?: boolean; onChange?: (value: boolean) => void }) {
+  const filter = checked !== undefined;
+  const id = filter ? 'filter-beginners' : 'vacancy-beginners';
+  return (
+    <div className="job-hint job-check">
+      <label>
+        <input
+          type="checkbox"
+          name="beginners"
+          checked={checked}
+          onChange={(e) => onChange?.(e.target.checked)}
+          aria-describedby={id}
+        />
+        Для новичков
+      </label>
+      <Help
+        id={id}
+        text={
+          filter
+            ? 'Показать только вакансии, где не требуется опыт.'
+            : 'Отметьте, если готовы принять игрока без опыта.'
+        }
+      />
+    </div>
+  );
+}
 function formValues(form: HTMLFormElement) {
   return Object.fromEntries(new FormData(form));
 }
@@ -185,7 +230,7 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
       </h3>
       {(
         [
-          ['Оплата', pay, salary, Array.from(new Set(jobs.filter((j) => j.active).map((j) => j.pay)))],
+          ['Цена', pay, salary, Array.from(new Set(jobs.filter((j) => j.active).map((j) => j.pay)))],
           ['График', schedule, plan, schedules],
           ['Тип предприятия', sector, industry, sectors],
         ] as const
@@ -198,11 +243,8 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
           </select>
         </label>
       ))}
-      <label className="job-check">
-        <input type="checkbox" checked={beginner} onChange={(e) => toggle(e.target.checked)} />
-        Для новичков
-      </label>
-      <button className="id-edit" onClick={reset}>
+      <Beginners checked={beginner} onChange={toggle} />
+      <button className="id-edit" title="Очистить поиск и все фильтры" onClick={reset}>
         Сбросить фильтры
       </button>
     </div>
@@ -217,6 +259,7 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
         <button
           className="tool-button"
           aria-label="Обновить вакансии"
+          title="Обновить вакансии и статусы откликов"
           disabled={busy}
           onClick={() => {
             reload((i) => i + 1);
@@ -303,25 +346,37 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
                 {options(schedules)}
               </select>
             </label>
-            <label>
-              Оплата
-              <input
-                name="pay"
-                required
-                className="tactical-input"
-                maxLength={48}
-                placeholder="30 ар за смену"
+            <div className="job-hint job-price">
+              <label>
+                Цена
+                <input
+                  name="pay"
+                  inputMode="decimal"
+                  pattern="[0-9]+([.,][0-9]+)?"
+                  aria-describedby="price-help"
+                  required
+                  className="tactical-input"
+                  maxLength={48}
+                  placeholder="30"
+                />
+              </label>
+              <Help
+                id="price-help"
+                text="Введите сумму без валюты. Период оплаты укажите в условиях."
               />
-            </label>
+            </div>
           </div>
           <label>
             Обязанности и условия
-            <textarea className="tactical-input" required name="description" maxLength={600} />
+            <textarea
+              className="tactical-input"
+              required
+              name="description"
+              maxLength={600}
+              placeholder="Задачи, требования и период оплаты"
+            />
           </label>
-          <label className="job-check">
-            <input type="checkbox" name="beginners" />
-            Для новичков
-          </label>
+          <Beginners />
           <div className="skin-actions">
             <button type="button" className="tool-button" onClick={() => edit('')}>
               Отмена
@@ -355,6 +410,7 @@ function JobBoard({ doc }: { doc: IdentityRecord }) {
                 <input
                   type="search"
                   aria-label="Поиск вакансий"
+                  title="Поиск по должности, организации, городу и описанию"
                   className="tactical-input"
                   value={search}
                   placeholder="Должность, организация или город"
