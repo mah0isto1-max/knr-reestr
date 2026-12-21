@@ -1,10 +1,11 @@
-import { IdCard, Map, Settings, Shield } from 'lucide-react';
+import { BriefcaseBusiness, IdCard, Map, Settings, Shield } from 'lucide-react';
 import type { AppId } from '@/lib/apps';
 
 const icons = {
   army: Shield,
   map: Map,
   profile: IdCard,
+  employment: BriefcaseBusiness,
   settings: Settings,
 };
 

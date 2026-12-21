@@ -3,6 +3,11 @@ export const apps = {
   army: { title: 'Армия', path: '/army', keywords: 'штаб реестр звания' },
   map: { title: 'Карта', path: '/atlas', keywords: 'гражданская места метки' },
   profile: { title: 'KNR ID', path: null, keywords: 'паспорт документы гражданство аккаунт профиль' },
+  employment: {
+    title: 'Центр занятости',
+    path: '/?app=employment',
+    keywords: 'работа вакансии трудоустройство отклики работодатель',
+  },
   settings: { title: 'Настройки', path: null, keywords: 'обои темы оформление значки' },
 } as const;
 

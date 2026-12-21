@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useReducer } from 'react';
 import {
   BriefcaseBusiness,
   Plus,
@@ -11,7 +11,11 @@ import {
   Building2,
 } from 'lucide-react';
 import type { IdentityRecord } from '@/lib/knr-id';
-import { useCivic } from './Civic';
+import { CivicContext, useCivic, useCivicState } from './Civic';
+import { useDocument } from './Passport';
+import { hasPermission } from '@/lib/permissions';
+import type { Profile } from '@/types/database';
+import { useSearchParams } from 'next/navigation';
 import { WorkBook } from './WorkBook';
 
 type Vacancy = {
@@ -47,10 +51,41 @@ const api = '/api/knr-id/employment';
 function formValues(form: HTMLFormElement) {
   return Object.fromEntries(new FormData(form));
 }
-export function Employment({ doc, active }: { doc: IdentityRecord; active: boolean }) {
+export function Employment({ profile }: { profile: Profile }) {
+  const [revision, refresh] = useReducer((n: number) => n + 1, 0);
+  const civic = useCivicState(hasPermission(profile, 'manage_accounts'), revision, refresh, false);
+  const { record, placeholder } = useDocument(profile.id, revision);
+  return (
+    <CivicContext.Provider value={civic}>
+      <div className="knr-id">
+        <div className="id-pane">
+          {(civic.error || civic.loadingError) && (
+            <div role="alert" className="civic-error id-row">
+              {civic.error || 'Не удалось обновить трудовую книжку.'}
+              <button
+                className="id-edit"
+                onClick={() => {
+                  civic.setError('');
+                  refresh();
+                }}
+              >
+                Повторить
+              </button>
+            </div>
+          )}
+          {record ? <JobBoard doc={record} /> : placeholder}
+        </div>
+      </div>
+    </CivicContext.Provider>
+  );
+}
+function JobBoard({ doc }: { doc: IdentityRecord }) {
   const { manager, data, refresh } = useCivic();
+  const section = useSearchParams().get('section');
   const [board, setBoard] = useState<Board | null>(null),
-    [tab, setTab] = useState(0),
+    [tab, setTab] = useState(
+      section === 'employer' && manager ? 3 : section === 'applications' ? 2 : 0
+    ),
     [editing, edit] = useState('');
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
@@ -67,7 +102,6 @@ export function Employment({ doc, active }: { doc: IdentityRecord; active: boole
   }, [error]);
   const version = useRef(0);
   useEffect(() => {
-    if (!active) return;
     const seq = ++version.current;
     const controller = new AbortController();
     fetch(api, { signal: controller.signal, cache: 'no-store' })
@@ -84,7 +118,7 @@ export function Employment({ doc, active }: { doc: IdentityRecord; active: boole
           setError('Не удалось загрузить вакансии. Обновите список.');
       });
     return () => controller.abort();
-  }, [active, revision]);
+  }, [revision]);
   function open(i: number) {
     setTab(i);
     edit('');
@@ -178,7 +212,7 @@ export function Employment({ doc, active }: { doc: IdentityRecord; active: boole
       <div className="job-row">
         <h2>
           <BriefcaseBusiness size={22} />
-          Центр занятости
+          Открытых вакансий · {board ? jobs.filter((j) => j.active).length : '…'}
         </h2>
         <button
           className="tool-button"

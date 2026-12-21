@@ -9,12 +9,14 @@ import { KnrBoxLogo } from '@/components/Icons';
 import { useAuth } from '@/components/AuthProvider';
 import { apps, type AppId } from '@/lib/apps';
 import { defaults, preferenceKey, readPreferences, type Preferences } from './preferences';
+import { Employment } from './Employment';
 import { useInbox } from './Inbox';
 import { Account, Notifications, Settings } from './Windows';
 
 const panels = {
   login: 'Вход в KNR OS',
   profile: 'KNR ID',
+  employment: apps.employment.title,
   settings: 'Настройки',
   notifications: 'Уведомления',
   search: 'Поиск приложений',
@@ -120,7 +122,8 @@ function WindowFrame({
         close();
       }}
       onClick={(event) => {
-        if (panel !== 'profile' && event.target === event.currentTarget) close();
+        if (panel !== 'profile' && panel !== 'employment' && event.target === event.currentTarget)
+          close();
       }}
     >
       <div>
@@ -209,6 +212,7 @@ export function Desktop() {
     const path = apps[id].path;
     if (path) {
       if (!profile) open('login', path);
+      else if (id === 'employment') open(id);
       else if (panel) router.replace(path);
       else router.push(path);
     } else if (id === 'settings' || id === 'profile') {
@@ -337,6 +341,17 @@ export function Desktop() {
           {panel === 'profile' && (
             <Account profile={profile} login={() => open('login', '/?app=profile')} />
           )}
+          {panel === 'employment' &&
+            (profile ? (
+              <Employment key={profile.id} profile={profile} />
+            ) : (
+              <div className="os-guest">
+                <p>Войдите, чтобы посмотреть вакансии и свои отклики.</p>
+                <button className="btn-primary" onClick={() => open('login', apps.employment.path)}>
+                  Войти в KNR OS
+                </button>
+              </div>
+            ))}
           {panel === 'settings' && (
             <Settings prefs={prefs} save={save} move={move} storageError={storageError} />
           )}
