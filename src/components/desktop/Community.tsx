@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, useReducer } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useReducer } from 'react';
 import { ArrowLeft, RefreshCw, UserRound, Settings2, X } from 'lucide-react';
 import { change, type Settings } from '@/lib/community';
 import type { IdentityRecord } from '@/lib/knr-id';
@@ -32,6 +32,8 @@ export function Community({
       ? [{ name: start }, { name: start === 'feed' ? 'thread' : 'member', id: deep }]
       : [{ name: start }]
   );
+  const [history] = useState(() => new WeakMap<Page, Map<string, unknown>>());
+  const [positions] = useState(() => new WeakMap<Page, number>());
   const page = pages[pages.length - 1];
   const { data: settings, error: loadingError } = useResource<Settings>('settings', {}, revision);
   const handled = useRef(0);
@@ -43,16 +45,39 @@ export function Community({
   }, [publicVisit, settings, start, me]);
   const root = useRef<HTMLDivElement>(null);
   function go(next: Page) {
+    if (busy || (next.name === 'member' && page.name === 'member' && next.id === page.id)) return;
+    positions.set(page, root.current?.closest('.id-pane')?.scrollTop ?? 0);
     fail('');
     setPages((old) => [old[0], ...old.slice(1).slice(-8), next]);
   }
   function back() {
+    if (busy) return;
     fail('');
     setPages((old) => (old.length > 1 ? old.slice(0, -1) : old));
   }
-  useEffect(() => {
-    if (page) root.current?.closest('.id-pane')?.scrollTo(0, 0);
-  }, [page]);
+  useLayoutEffect(() => {
+    const view = root.current,
+      pane = view?.closest('.id-pane');
+    if (!pane || !view) return;
+    const y = positions.get(page) ?? 0;
+    pane.scrollTop = y;
+    if (!y) return;
+    // Thumbnails and the list may arrive after this navigation.
+    const observer = new ResizeObserver(() => {
+      pane.scrollTop = y;
+      if (Math.abs(pane.scrollTop - y) < 1) observer.disconnect();
+    });
+    const stop = () => observer.disconnect();
+    observer.observe(view);
+    const timeout = setTimeout(stop, 4500);
+    const events = ['wheel', 'pointerdown', 'keydown'];
+    events.forEach((name) => pane.addEventListener(name, stop));
+    return () => {
+      stop();
+      clearTimeout(timeout);
+      events.forEach((name) => pane.removeEventListener(name, stop));
+    };
+  }, [page, positions]);
   useEffect(() => {
     if (!active) return;
     refresh();
@@ -86,6 +111,8 @@ export function Community({
     }
   };
   const state = {
+    page,
+    history,
     manager,
     me,
     issued,

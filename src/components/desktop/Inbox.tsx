@@ -20,25 +20,29 @@ export function useInbox(user?: string, open = false) {
   useEffect(() => {
     if (!user) return;
     const controller = new AbortController();
+    let latest = 0;
     async function load() {
       if (document.hidden || !user) return;
+      const id = ++latest;
       try {
         const value = await social<Inbox>('inbox', {}, controller.signal);
-        if (!controller.signal.aborted) {
+        if (id === latest && !controller.signal.aborted) {
           set({ id: user, data: value });
           fail(false);
         }
       } catch {
-        if (!controller.signal.aborted) fail(true);
+        if (id === latest && !controller.signal.aborted) fail(true);
       }
     }
     void load();
     const timer = setInterval(load, open ? 18000 : 60000);
+    document.addEventListener('visibilitychange', load);
     window.addEventListener('focus', load);
     window.addEventListener('knr-inbox', load);
     return () => {
       controller.abort();
       clearInterval(timer);
+      document.removeEventListener('visibilitychange', load);
       window.removeEventListener('focus', load);
       window.removeEventListener('knr-inbox', load);
     };

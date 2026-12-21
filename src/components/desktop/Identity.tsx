@@ -48,6 +48,11 @@ const labels = {
   registry: 'Реестр',
 };
 type Tab = keyof typeof labels;
+const groups: Partial<Record<Tab, string>> = {
+  passport: 'Личное',
+  feed: 'Сообщество',
+  registry: 'Управление',
+};
 
 export function Identity({ profile }: { profile: Profile }) {
   const params = useSearchParams();
@@ -105,6 +110,11 @@ export function Identity({ profile }: { profile: Profile }) {
             const Icon = icons[t];
             return (
               <button key={t} data-tab={t} aria-pressed={active === t} onClick={() => open(t)}>
+                {groups[t] && (
+                  <span className="rail-group" aria-hidden="true">
+                    {groups[t]}
+                  </span>
+                )}
                 <Icon aria-hidden size={17} />
                 {labels[t]}
                 {t === 'registry' && !!civic.data?.requests.length && (

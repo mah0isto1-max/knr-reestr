@@ -1,8 +1,10 @@
 'use client';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useCallback, useEffect, useState } from 'react';
 import { social, type Settings } from '@/lib/community';
 export type Page = { name: 'feed' | 'people' | 'settings' } | { name: 'member' | 'thread'; id: string };
 export type SocialState = {
+  page: Page;
+  history: WeakMap<Page, Map<string, unknown>>;
   me: string;
   manager: boolean;
   issued: boolean;
@@ -21,6 +23,25 @@ export type SocialState = {
 };
 export const SocialContext = createContext<SocialState | null>(null);
 export const useSocial = () => useContext(SocialContext)!;
+
+// A draft lives only for the lifetime of its navigation entry in this KNR ID window.
+export function usePageState<T>(key: string, initial: T): [T, (value: T) => void] {
+  const { history, page } = useSocial();
+  const [value, set] = useState<T>(() => (history.get(page)?.get(key) as T | undefined) ?? initial);
+  const update = useCallback(
+    (next: T) => {
+      let entry = history.get(page);
+      if (!entry) {
+        entry = new Map();
+        history.set(page, entry);
+      }
+      entry.set(key, next);
+      set(next);
+    },
+    [history, page, key]
+  );
+  return [value, update];
+}
 
 export function useResource<T>(
   action: string,

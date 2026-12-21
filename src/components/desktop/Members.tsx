@@ -23,7 +23,15 @@ import {
   type Person,
 } from '@/lib/community';
 import { parsePose, defaultPose } from '@/lib/knr-id';
-import { useResource, useSocial, Pages, Loading, PictureInput, usePreview } from './SocialState';
+import {
+  usePageState,
+  useResource,
+  useSocial,
+  Pages,
+  Loading,
+  PictureInput,
+  usePreview,
+} from './SocialState';
 import { type Skin } from './Skin';
 import { AvatarStage } from './AvatarStage';
 import { Feed } from './Feed';
@@ -38,18 +46,62 @@ function Presence({ person }: { person: Person }) {
     </span>
   );
 }
+export function Panorama() {
+  return (
+    <svg
+      className="knr-panorama"
+      viewBox="0 0 400 90"
+      preserveAspectRatio="xMidYMax slice"
+      aria-hidden="true"
+    >
+      <path fill="var(--flare)" opacity=".75" d="M281 12h25v25h-25z" />
+      <path
+        opacity=".48"
+        fill="var(--shade)"
+        d="M0 63 64 30 90 44 133 17 178 48 204 30 263 57 324 25 339 34 370 15 400 35V90H0Z"
+      />
+      <path
+        opacity=".75"
+        fill="var(--shade)"
+        d="M0 32 70 60 122 45 198 69 239 51 267 65 349 42 400 53V90H0Z"
+      />
+      <path fill="var(--shade)" d="M0 66 51 72 116 62 172 75 204 70 250 78 325 65 400 55V90H0Z" />
+      {[7, 30, 54, 87, 103, 113, 130, 150, 159, 199, 210, 218, 270, 285, 327, 346, 366, 390].map(
+        (x, i) => (
+          <path
+            key={x}
+            fill="var(--shade)"
+            transform={
+              'translate(' +
+              x +
+              ' ' +
+              (i > 13 ? 61 : 76) +
+              ') scale(' +
+              (0.48 + ((i * 17) % 9) / 10) +
+              ')'
+            }
+            d="M0-32 7-18H4L10-9H6L13 0H2V7H-2V0H-13L-6-9H-10L-4-18H-7Z"
+          />
+        )
+      )}
+      <path fill="var(--shade)" d="M232 75V45h-5V34h12V21h2v13h10v-7h2v7h5v11h-5v30z" />
+      <path stroke="var(--flare)" strokeWidth="4" strokeDasharray="4 2" d="M230 39h25" />
+    </svg>
+  );
+}
 export function Directory() {
   const { go, revision, issued, settings } = useSocial();
-  const [input, type] = useState(''),
-    [q, search] = useState('');
-  const [offset, move] = useState(0);
+  const [input, type] = usePageState('search', ''),
+    [q, search] = useState(input.trim());
+  const [offset, move] = usePageState('offset', 0);
   useEffect(() => {
+    if (input.trim() === q) return;
     const timer = setTimeout(() => {
       search(input.trim());
       move(0);
     }, 220);
     return () => clearTimeout(timer);
-  }, [input]);
+  }, [input, q, move]);
   const { data, error } = useResource<Person[]>('people', { q, offset }, revision);
   return (
     <div className="social-stack">
@@ -75,11 +127,15 @@ export function Directory() {
               data-color={u.color}
               onClick={() => go({ name: 'member', id: u.id })}
             >
+              <span className="tile-sky">
+                <Panorama />
+              </span>
               <span className="social-monogram">{u.nick.slice(0, 1)}</span>
               <span>
                 <b>{u.nick}</b>
                 <Presence person={u} />
                 <small>{[u.profession, u.city].filter(Boolean).join(' · ') || 'Гражданин КНР'}</small>
+                {u.bio && <span className="tile-bio">{u.bio}</span>}
                 {u.following && <small>Вы подписаны</small>}
               </span>
               <ChevronRight size={16} />
@@ -88,7 +144,13 @@ export function Directory() {
         </div>
       ) : (
         <div className="civic-empty">
-          <UsersRound />
+          {!q ? (
+            <span className="tile-sky" data-color="ocean">
+              <Panorama />
+            </span>
+          ) : (
+            <UsersRound />
+          )}
           <b>{q ? 'Игрок не найден' : 'Здесь появятся страницы игроков'}</b>
           <p>
             {q

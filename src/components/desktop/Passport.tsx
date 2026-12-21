@@ -150,6 +150,30 @@ export function PassportCard({
             data-background={doc.avatar_pose.backdrop}
             aria-label={issued ? 'Паспорт гражданина КНР' : 'Заявление на гражданство'}
           >
+            <svg
+              className="passport-ridge"
+              viewBox="0 0 460 86"
+              aria-hidden="true"
+              preserveAspectRatio="none"
+            >
+              <path
+                fill="currentColor"
+                opacity=".26"
+                d="M0 51 63 15 116 46 154 24 204 50 242 29 263 41 312 5 370 47 415 30 460 55V86H0Z"
+              />
+              <path
+                fill="currentColor"
+                opacity=".4"
+                d="M0 54 56 29 95 51 125 40 179 66 264 40 291 51 352 22 426 56 460 37V86H0Z"
+              />
+              <path
+                stroke="white"
+                strokeOpacity=".26"
+                fill="none"
+                d="M0 51 63 15 116 46 154 24 204 50 242 29 263 41 312 5 370 47 415 30 460 55"
+              />
+            </svg>
+            {issued && <span aria-hidden="true" className="passport-shine" />}
             <div className="passport-head">
               <KnrBoxLogo className="size-8" />
               <span>

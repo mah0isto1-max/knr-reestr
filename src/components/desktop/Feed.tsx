@@ -1,6 +1,8 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
+  Expand,
+  X,
   Heart,
   MessageCircle,
   MapPin,
@@ -14,13 +16,21 @@ import {
 } from 'lucide-react';
 import { mediaUrl, type Post, type Reply, type Thread } from '@/lib/community';
 import { createClient } from '@/lib/supabase/client';
-import { useSocial, useResource, Pages, Loading, PictureInput, usePreview } from './SocialState';
+import {
+  usePageState,
+  useSocial,
+  useResource,
+  Pages,
+  Loading,
+  PictureInput,
+  usePreview,
+} from './SocialState';
 
 function Composer({ posted }: { posted: () => void }) {
   const { send, busy } = useSocial();
-  const [file, set] = useState<File | null>(null),
-    [body, write] = useState(''),
-    [place, choose] = useState('');
+  const [file, set] = usePageState<File | null>('photo', null),
+    [body, write] = usePageState('body', ''),
+    [place, choose] = usePageState('place', '');
   const [places, list] = useState<{ id: number; name: string }[]>([]);
   const preview = usePreview(file);
   useEffect(() => {
@@ -52,6 +62,7 @@ function Composer({ posted }: { posted: () => void }) {
   return (
     <form className="social-write" onSubmit={submit}>
       <textarea
+        disabled={busy}
         value={body}
         onChange={(e) => write(e.target.value)}
         aria-label="Текст публикации"
@@ -60,12 +71,15 @@ function Composer({ posted }: { posted: () => void }) {
         placeholder="Что нового в КНР?"
       />
       {preview && <img src={preview} alt="Предпросмотр фотографии" />}
-      <div className="social-tools">
+      <fieldset disabled={busy} className="social-tools">
         <ImagePlus size={17} />
         <PictureInput file={file} set={set} label="Фото" />
-        {places.length > 0 && (
+        {(places.length > 0 || place) && (
           <select aria-label="Место на карте" value={place} onChange={(e) => choose(e.target.value)}>
             <option value="">Место</option>
+            {place && !places.some((p) => String(p.id) === place) && (
+              <option value={place}>Место недоступно</option>
+            )}
             {places.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -77,7 +91,8 @@ function Composer({ posted }: { posted: () => void }) {
           <Send size={15} />
           Опубликовать
         </button>
-      </div>
+      </fieldset>
+      {body.length > 600 && <small className="draft-count">{body.length} / 800</small>}
       <small>Запись увидят игроки KNR OS. Личные записи оставляйте в дневнике.</small>
     </form>
   );
@@ -131,6 +146,38 @@ function Remove({ id, comment = false, after }: { id: string; comment?: boolean;
     </button>
   );
 }
+function Viewer({ post, close }: { post: Post; close: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog
+      aria-label="Просмотр фотографии"
+      className="knr-viewer"
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <img alt={'Фото · ' + post.nick} src={mediaUrl('photo', post.id)} />
+      <div>
+        <b>{post.nick}</b>
+        {post.place && <span>{post.place}</span>}
+        <button aria-label="Закрыть фото" onClick={close}>
+          <X size={20} />
+        </button>
+      </div>
+    </dialog>
+  );
+}
 function Entry({ post, detail = false }: { post: Post; detail?: boolean }) {
   const { me, manager, go, canPost, send, busy, back } = useSocial();
   const [large, expand] = useState(false);
@@ -162,9 +209,18 @@ function Entry({ post, detail = false }: { post: Post; detail?: boolean }) {
       )}
       {post.body && <p className="social-text">{post.body}</p>}
       {post.photo && (
-        <button className="social-photo" aria-expanded={large} onClick={() => expand(!large)}>
-          <img loading="lazy" alt="Фотография из игры" src={mediaUrl('photo', post.id)} />
-        </button>
+        <>
+          <button
+            className="social-photo"
+            aria-label="Открыть фото"
+            aria-haspopup="dialog"
+            onClick={() => expand(true)}
+          >
+            <img loading="lazy" alt="Фотография из игры" src={mediaUrl('photo', post.id)} />
+            <Expand size={17} />
+          </button>
+          {large && <Viewer post={post} close={() => expand(false)} />}
+        </>
       )}
       {post.place_id && (
         <a target="_blank" className="id-edit" rel="noopener" href={'/atlas?place=' + post.place_id}>
@@ -201,8 +257,8 @@ function Entry({ post, detail = false }: { post: Post; detail?: boolean }) {
 
 export function Discussion({ id }: { id: string }) {
   const { revision, me, manager, send, canPost, busy, settings } = useSocial();
-  const [offset, move] = useState(0);
-  const [body, write] = useState('');
+  const [offset, move] = usePageState('offset', 0);
+  const [body, write] = usePageState('body', '');
   const { data, error } = useResource<Thread>('thread', { id, offset }, revision);
   if (!data) return <Loading error={error} />;
   return (
@@ -222,6 +278,7 @@ export function Discussion({ id }: { id: string }) {
         >
           <input
             className="tactical-input"
+            disabled={busy}
             placeholder="Написать комментарий"
             value={body}
             onChange={(e) => write(e.target.value)}
@@ -260,8 +317,8 @@ export function Discussion({ id }: { id: string }) {
 
 export function Feed({ member }: { member?: string }) {
   const { revision, settings, issued, go } = useSocial();
-  const [mode, select] = useState('all');
-  const [offset, move] = useState(0);
+  const [mode, select] = usePageState('mode', 'all');
+  const [offset, move] = usePageState('offset', 0);
   const { data, error } = useResource<Post[]>('feed', { mode, offset, id: member || '' }, revision);
   const tabs = member
     ? { all: 'Публикации', replies: 'Ответы', media: 'Медиа', likes: 'Нравится' }
